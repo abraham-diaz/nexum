@@ -11,6 +11,7 @@ import {
   Clock,
   LogOut,
   Search,
+  X,
 } from "lucide-react";
 import { useRecentItems } from "@/hooks/use-recent";
 import { useAuth } from "@/hooks/use-auth";
@@ -33,7 +34,12 @@ interface SidebarProps {
   onSearchClick?: () => void;
 }
 
-const Sidebar = ({ collapsed, onToggle, onSearchClick }: SidebarProps) => {
+interface SidebarContentProps extends SidebarProps {
+  /** Set when rendered inside the mobile drawer. */
+  onClose?: () => void;
+}
+
+export const SidebarContent = ({ collapsed, onToggle, onSearchClick, onClose }: SidebarContentProps) => {
   const { items: recentItems, keepOnlyExisting } = useRecentItems();
   const { logout } = useAuth();
   const { data: databases } = useDatabases();
@@ -49,54 +55,65 @@ const Sidebar = ({ collapsed, onToggle, onSearchClick }: SidebarProps) => {
   }, [databases, documents, keepOnlyExisting]);
 
   return (
-    <aside
-      className={`flex flex-col h-screen bg-sidebar text-muted-foreground border-r border-border shrink-0 overflow-hidden transition-[width] duration-200 ${
-        collapsed ? "w-14" : "w-60"
-      }`}
-    >
+    <>
       {/* Logo */}
-      <NavLink to="/" className="flex items-center gap-2 px-3 pt-4 pb-1 min-w-0">
-        <img
-          src="/images/Nexum.png"
-          alt="Nexum"
-          className="h-7 w-7 shrink-0 object-contain"
-        />
-        <span className={`text-base font-semibold text-foreground truncate transition-opacity duration-200 ${collapsed ? "opacity-0 w-0" : "opacity-100"}`}>
-          Nexum
-        </span>
-      </NavLink>
-
-      {/* Collapse toggle */}
-      <div className="px-2 pb-2 pt-1 flex items-center gap-1">
-        <button
-          onClick={onToggle}
-          className="flex items-center justify-center w-10 h-8 rounded-md text-muted-foreground hover:text-foreground/80 hover:bg-secondary transition-colors"
-        >
-          {collapsed ? <PanelLeft size={18} /> : <PanelLeftClose size={18} />}
-        </button>
-        {!collapsed && (
+      <div className="flex items-center gap-2 px-3 pt-4 pb-1">
+        <NavLink to="/" onClick={onClose} className="flex flex-1 items-center gap-2 min-w-0">
+          <img
+            src="/images/Nexum.png"
+            alt="Nexum"
+            className="h-7 w-7 shrink-0 object-contain"
+          />
+          <span className={`text-base font-semibold text-foreground truncate transition-opacity duration-200 ${collapsed ? "opacity-0 w-0" : "opacity-100"}`}>
+            Nexum
+          </span>
+        </NavLink>
+        {onClose && (
           <button
-            onClick={onSearchClick}
-            className="flex flex-1 items-center gap-2 h-8 rounded-md border border-border px-2 text-muted-foreground hover:text-foreground/80 hover:bg-secondary transition-colors text-xs"
+            onClick={onClose}
+            aria-label="Cerrar menú"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md hover:bg-secondary hover:text-foreground/80"
           >
-            <Search size={14} />
-            <span className="flex-1 text-left">Buscar…</span>
-            <kbd className="text-[10px] border border-border rounded px-1 py-0.5 text-muted-foreground/50">
-              Ctrl+K
-            </kbd>
+            <X size={18} />
           </button>
         )}
       </div>
+
+      {/* Collapse toggle (the mobile top bar has its own search button) */}
+      {!onClose && (
+        <div className="px-2 pb-2 pt-1 flex items-center gap-1">
+          <button
+            onClick={onToggle}
+            aria-label={collapsed ? "Expandir menú" : "Contraer menú"}
+            className="flex items-center justify-center w-10 h-8 rounded-md text-muted-foreground hover:text-foreground/80 hover:bg-secondary transition-colors"
+          >
+            {collapsed ? <PanelLeft size={18} /> : <PanelLeftClose size={18} />}
+          </button>
+          {!collapsed && (
+            <button
+              onClick={onSearchClick}
+              className="flex flex-1 items-center gap-2 h-8 rounded-md border border-border px-2 text-muted-foreground hover:text-foreground/80 hover:bg-secondary transition-colors text-xs"
+            >
+              <Search size={14} />
+              <span className="flex-1 text-left">Buscar…</span>
+              <kbd className="text-[10px] border border-border rounded px-1 py-0.5 text-muted-foreground/50">
+                Ctrl+K
+              </kbd>
+            </button>
+          )}
+        </div>
+      )}
 
       <nav className="flex-1 flex flex-col gap-1 px-2 overflow-y-auto">
         {navItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
+            onClick={onClose}
             end={to === "/"}
             title={label}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2 rounded-md text-sm whitespace-nowrap overflow-hidden transition-colors ${
+              `flex items-center gap-3 px-3 py-2 pointer-coarse:py-3 rounded-md text-sm whitespace-nowrap overflow-hidden transition-colors ${
                 isActive
                   ? "bg-secondary text-foreground"
                   : "hover:bg-secondary/50 hover:text-foreground/80"
@@ -123,9 +140,10 @@ const Sidebar = ({ collapsed, onToggle, onSearchClick }: SidebarProps) => {
                 <NavLink
                   key={item.id}
                   to={item.path}
+                  onClick={onClose}
                   title={item.name}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-1.5 rounded-md text-sm whitespace-nowrap overflow-hidden transition-colors ${
+                    `flex items-center gap-3 px-3 py-1.5 pointer-coarse:py-3 rounded-md text-sm whitespace-nowrap overflow-hidden transition-colors ${
                       isActive
                         ? "bg-secondary text-foreground"
                         : "hover:bg-secondary/50 hover:text-foreground/80"
@@ -144,9 +162,10 @@ const Sidebar = ({ collapsed, onToggle, onSearchClick }: SidebarProps) => {
       <div className="px-2 pb-4 flex flex-col gap-1">
         <NavLink
           to="/settings"
+          onClick={onClose}
           title="Ajustes"
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2 rounded-md text-sm whitespace-nowrap overflow-hidden transition-colors ${
+            `flex items-center gap-3 px-3 py-2 pointer-coarse:py-3 rounded-md text-sm whitespace-nowrap overflow-hidden transition-colors ${
               isActive
                 ? "bg-secondary text-foreground"
                 : "hover:bg-secondary/50 hover:text-foreground/80"
@@ -159,14 +178,24 @@ const Sidebar = ({ collapsed, onToggle, onSearchClick }: SidebarProps) => {
         <button
           onClick={logout}
           title="Cerrar sesión"
-          className="flex items-center gap-3 px-3 py-2 rounded-md text-sm whitespace-nowrap overflow-hidden transition-colors hover:bg-secondary/50 hover:text-foreground/80"
+          className="flex items-center gap-3 px-3 py-2 pointer-coarse:py-3 rounded-md text-sm whitespace-nowrap overflow-hidden transition-colors hover:bg-secondary/50 hover:text-foreground/80"
         >
           <LogOut size={18} className="shrink-0" />
           <span>Cerrar sesión</span>
         </button>
       </div>
-    </aside>
+    </>
   );
 };
+
+const Sidebar = (props: SidebarProps) => (
+  <aside
+    className={`hidden md:flex flex-col h-full bg-sidebar text-muted-foreground border-r border-border shrink-0 overflow-hidden transition-[width] duration-200 ${
+      props.collapsed ? "w-14" : "w-60"
+    }`}
+  >
+    <SidebarContent {...props} />
+  </aside>
+);
 
 export default Sidebar;

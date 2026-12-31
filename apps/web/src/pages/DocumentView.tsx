@@ -125,10 +125,10 @@ export default function DocumentView() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3rem)]">
+    <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center gap-3 shrink-0 pb-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+      <div className="flex items-center gap-1 sm:gap-3 shrink-0 pb-4">
+        <Button variant="ghost" size="icon" aria-label="Volver" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
 
@@ -150,7 +150,7 @@ export default function DocumentView() {
           />
         ) : (
           <h1
-            className="text-2xl font-bold tracking-tight cursor-pointer hover:text-muted-foreground transition-colors"
+            className="min-w-0 truncate text-xl sm:text-2xl font-bold tracking-tight cursor-pointer hover:text-muted-foreground transition-colors"
             onClick={() => setEditingTitle(true)}
           >
             {doc.title}
@@ -158,9 +158,9 @@ export default function DocumentView() {
         )}
 
         {saved && (
-          <span className="flex items-center gap-1 text-sm text-muted-foreground">
+          <span className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground">
             <Check className="h-3 w-3" />
-            Saved
+            <span className="max-sm:sr-only">Saved</span>
           </span>
         )}
 
@@ -178,7 +178,7 @@ export default function DocumentView() {
           onClick={() => fileInputRef.current?.click()}
         >
           <Upload className="h-4 w-4" />
-          Importar .md
+          <span className="max-sm:sr-only">Importar .md</span>
         </Button>
         <Button
           variant="ghost"
@@ -187,12 +187,12 @@ export default function DocumentView() {
           onClick={exportMarkdown}
         >
           <Download className="h-4 w-4" />
-          Exportar .md
+          <span className="max-sm:sr-only">Exportar .md</span>
         </Button>
       </div>
 
       {/* Editor */}
-      <div className="document-light rounded-lg p-6 shadow-sm flex-1 min-h-0 overflow-y-auto">
+      <div className="document-light rounded-lg sm:p-6 shadow-sm flex-1 min-h-0 overflow-y-auto">
         <TiptapEditor ref={editorRef} content={doc.content} onUpdate={saveContent} />
       </div>
 

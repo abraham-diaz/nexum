@@ -158,7 +158,7 @@ export default function Projects() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight">Proyectos</h1>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />
@@ -167,7 +167,7 @@ export default function Projects() {
       </div>
 
       {projects?.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-6 sm:p-12 text-center">
           <FolderKanban className="h-12 w-12 text-muted-foreground mb-4" />
           <h2 className="text-lg font-semibold">Sin proyectos aún</h2>
           <p className="text-sm text-muted-foreground mt-1 mb-4">
@@ -179,7 +179,7 @@ export default function Projects() {
           </Button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
           {projects?.map((project) => (
             <Card
               key={project.id}
@@ -214,6 +214,7 @@ export default function Projects() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label="Mover proyecto"
                       onClick={() => setMoveTarget(project)}
                     >
                       <FolderInput className="h-4 w-4" />
@@ -221,6 +222,7 @@ export default function Projects() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label="Renombrar proyecto"
                       onClick={() => setEditTarget(project)}
                     >
                       <Pencil className="h-4 w-4" />
@@ -228,6 +230,7 @@ export default function Projects() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label="Eliminar proyecto"
                       onClick={() => setDeleteTarget(project)}
                     >
                       <Trash2 className="h-4 w-4" />

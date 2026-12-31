@@ -156,7 +156,7 @@ export default function MoveProjectDialog({
             ) : (
               <FolderInput className="mr-2 h-4 w-4" />
             )}
-            Mover a "{folder.name}"
+            <span className="truncate">Mover a "{folder.name}"</span>
           </Button>
         </DialogFooter>
       </DialogContent>

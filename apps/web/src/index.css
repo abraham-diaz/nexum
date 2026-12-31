@@ -125,6 +125,15 @@
     }
 }
 
+/* iOS zooms the page when focusing a field under 16px */
+@media (pointer: coarse) {
+  input:not(.text-2xl),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 /* Document light theme override */
 .document-light {
   --background: #ffffff;
@@ -155,6 +164,14 @@
   color: var(--muted-foreground);
   pointer-events: none;
   height: 0;
+}
+
+.tiptap {
+  overflow-wrap: anywhere;
+}
+
+.tiptap .tableWrapper {
+  overflow-x: auto;
 }
 
 .tiptap:focus {

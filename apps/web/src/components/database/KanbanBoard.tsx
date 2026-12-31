@@ -76,7 +76,7 @@ function EditableTitle({
   if (!editing) {
     return (
       <p
-        className="text-sm font-medium leading-tight flex-1 min-w-0 cursor-text rounded px-1 -mx-1 hover:bg-muted/50"
+        className="text-sm font-medium leading-tight flex-1 min-w-0 wrap-anywhere cursor-text rounded px-1 -mx-1 hover:bg-muted/50"
         onClick={(e) => {
           e.stopPropagation();
           setDraft(value);
@@ -161,7 +161,7 @@ function CardDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-lg max-h-[85dvh]">
         <DialogHeader>
           <DialogTitle className="text-lg">{title || "Sin título"}</DialogTitle>
           <DialogDescription className="sr-only">
@@ -565,7 +565,8 @@ const SortableCard = memo(function SortableCard({
       {/* Title row with grip + delete */}
       <div className="flex items-start gap-1.5">
         <button
-          className="cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground mt-0.5"
+          aria-label="Mover tarjeta"
+          className="relative touch-none cursor-grab active:cursor-grabbing text-muted-foreground/40 pointer-coarse:text-muted-foreground hover:text-muted-foreground mt-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
           onClick={(e) => e.stopPropagation()}
           {...attributes}
           {...listeners}
@@ -583,7 +584,7 @@ const SortableCard = memo(function SortableCard({
         <Button
           variant="ghost"
           size="icon"
-          className="h-5 w-5 shrink-0 opacity-0 group-hover/card:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+          className="h-5 w-5 shrink-0 opacity-0 pointer-coarse:hidden group-hover/card:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
           onClick={(e) => {
             e.stopPropagation();
             onDeleteRow(row.id);
@@ -619,7 +620,7 @@ const SortableCard = memo(function SortableCard({
                     <button
                       type="button"
                       title={`Añadir ${lp.name}`}
-                      className="h-5 w-5 rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground/60 flex items-center justify-center hover:bg-muted hover:text-foreground shrink-0"
+                      className="h-5 w-5 pointer-coarse:size-8 rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground/60 flex items-center justify-center hover:bg-muted hover:text-foreground shrink-0"
                     >
                       <Plus className="h-3 w-3" />
                     </button>
@@ -918,7 +919,11 @@ export default function KanbanBoard({
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
       >
-        <div className="flex gap-4 overflow-x-auto pb-4 h-[calc(100vh-11.5rem)] min-h-100">
+        <div
+          className={`flex gap-3 sm:gap-4 overflow-x-auto pb-4 h-[calc(100dvh-11.5rem)] min-h-100 ${
+            activeId ? "" : "max-md:snap-x max-md:snap-proximity"
+          }`}
+        >
           {columns.map((col) => {
             const colRows = groupedRows[col] ?? [];
             const isUncategorized = col === "__uncategorized__";
@@ -928,7 +933,7 @@ export default function KanbanBoard({
             return (
               <div
                 key={col}
-                className="flex flex-col h-full min-w-70 max-w-[320px] shrink-0 rounded-lg bg-muted/30 border"
+                className="flex flex-col h-full min-w-70 max-w-[320px] shrink-0 snap-start rounded-lg bg-muted/30 border"
               >
                 {/* Column header */}
                 <div className="flex items-center justify-between px-3 py-2 border-b shrink-0">

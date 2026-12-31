@@ -204,7 +204,7 @@ function CreateDatabaseDialog({
             <div className="grid grid-cols-2 gap-3 pt-2">
               <button
                 onClick={() => selectTemplate(undefined)}
-                className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/50"
+                className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-3 sm:p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/50"
               >
                 <Table2 className="h-8 w-8 text-muted-foreground" />
                 <span className="text-sm font-medium">En blanco</span>
@@ -216,7 +216,7 @@ function CreateDatabaseDialog({
                 <button
                   key={tpl.id}
                   onClick={() => selectTemplate(tpl.id)}
-                  className="flex flex-col items-center gap-2 rounded-lg border p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/50"
+                  className="flex flex-col items-center gap-2 rounded-lg border p-3 sm:p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/50"
                 >
                   {TEMPLATE_ICONS[tpl.icon] ?? (
                     <Database className="h-8 w-8 text-muted-foreground" />
@@ -341,14 +341,14 @@ export default function ProjectView() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button variant="ghost" size="icon" aria-label="Volver" onClick={() => navigate(-1)}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <h1 className="text-2xl font-bold tracking-tight">{project.name}</h1>
+          <h1 className="min-w-0 wrap-anywhere text-xl font-bold tracking-tight sm:text-2xl">{project.name}</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button variant="outline" onClick={() => setMoveCurrentOpen(true)}>
             <FolderInput className="mr-2 h-4 w-4" />
             Mover
@@ -372,7 +372,7 @@ export default function ProjectView() {
 
       {/* Empty state */}
       {isEmpty && (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-6 sm:p-12 text-center">
           <FolderKanban className="h-12 w-12 text-muted-foreground mb-4" />
           <h2 className="text-lg font-semibold">Este proyecto está vacío</h2>
           <p className="text-sm text-muted-foreground mt-1 mb-4">
@@ -380,7 +380,7 @@ export default function ProjectView() {
               ? "Añade subproyectos para organizar, o crea bases de datos directamente."
               : "Crea tu primera base de datos en esta sección."}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
             {canCreateSub && (
               <Button variant="outline" onClick={() => setCreateSubOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" />
@@ -405,7 +405,7 @@ export default function ProjectView() {
           <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
             Subproyectos
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {children.map((child) => (
               <Card
                 key={child.id}
@@ -439,6 +439,7 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Mover subproyecto"
                         onClick={() => setMoveSubTarget(child)}
                       >
                         <FolderInput className="h-4 w-4" />
@@ -446,6 +447,7 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Renombrar subproyecto"
                         onClick={() => setEditSubTarget(child)}
                       >
                         <Pencil className="h-4 w-4" />
@@ -453,6 +455,7 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Eliminar subproyecto"
                         onClick={() => setDeleteSubTarget(child)}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -472,7 +475,7 @@ export default function ProjectView() {
           <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
             Bases de datos
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {databases.map((db) => (
               <Card
                 key={db.id}
@@ -500,6 +503,7 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Renombrar base de datos"
                         onClick={() => setEditDbTarget(db)}
                       >
                         <Pencil className="h-4 w-4" />
@@ -507,6 +511,7 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Eliminar base de datos"
                         onClick={() => setDeleteDbTarget(db)}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -526,7 +531,7 @@ export default function ProjectView() {
           <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
             Documentos
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {documents.map((doc) => (
               <Card
                 key={doc.id}
@@ -554,6 +559,7 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Renombrar documento"
                         onClick={() => setEditDocTarget(doc)}
                       >
                         <Pencil className="h-4 w-4" />
@@ -561,6 +567,7 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Eliminar documento"
                         onClick={() => setDeleteDocTarget(doc)}
                       >
                         <Trash2 className="h-4 w-4" />

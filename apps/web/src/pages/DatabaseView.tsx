@@ -159,7 +159,8 @@ const MultiSelectCell = memo(function MultiSelectCell({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="h-5 w-5 rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground/60 flex items-center justify-center hover:bg-muted hover:text-foreground shrink-0"
+            aria-label="Añadir etiqueta"
+            className="h-5 w-5 pointer-coarse:size-8 rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground/60 flex items-center justify-center hover:bg-muted hover:text-foreground shrink-0"
           >
             <Plus className="h-3 w-3" />
           </button>
@@ -214,7 +215,7 @@ const EditableCell = memo(function EditableCell({
   if (!editing) {
     return (
       <div
-        className="min-h-8 px-2 py-1 cursor-text rounded hover:bg-muted/50"
+        className="min-h-8 px-2 py-1 max-md:max-w-64 max-md:whitespace-normal wrap-anywhere cursor-text rounded hover:bg-muted/50"
         onClick={() => {
           setDraft(String(value ?? ""));
           setEditing(true);
@@ -342,11 +343,12 @@ const SortableRow = memo(function SortableRow({
   );
 
   return (
-    <TableRow ref={setNodeRef} style={style}>
+    <TableRow ref={setNodeRef} style={style} className="group">
       <TableCell className="text-muted-foreground text-xs">
         <div className="flex items-center gap-1">
           <button
-            className="cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground"
+            aria-label="Mover fila"
+            className="touch-none cursor-grab active:cursor-grabbing text-muted-foreground/40 pointer-coarse:p-2 pointer-coarse:text-muted-foreground hover:text-muted-foreground"
             {...attributes}
             {...listeners}
           >
@@ -356,7 +358,8 @@ const SortableRow = memo(function SortableRow({
           <Button
             variant="ghost"
             size="icon"
-            className="h-5 w-5 opacity-0 group-hover:opacity-100"
+            aria-label="Eliminar fila"
+            className="h-5 w-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:size-8 pointer-coarse:opacity-100"
             onClick={() => onDelete(row.id)}
           >
             <Trash2 className="h-3 w-3" />
@@ -426,7 +429,8 @@ const SortableColumnHead = memo(function SortableColumnHead({
     >
       <div className="flex items-center gap-1">
         <button
-          className="cursor-grab opacity-0 group-hover/head:opacity-100 shrink-0 touch-none"
+          aria-label="Mover columna"
+          className="cursor-grab opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100 pointer-coarse:p-2 pointer-coarse:opacity-100 shrink-0 touch-none"
           {...attributes}
           {...listeners}
         >
@@ -440,7 +444,8 @@ const SortableColumnHead = memo(function SortableColumnHead({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 opacity-0 group-hover/head:opacity-100 shrink-0"
+            aria-label="Editar etiquetas"
+            className="h-6 w-6 opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100 pointer-coarse:size-8 pointer-coarse:opacity-100 shrink-0"
             onClick={() => onEditOptions(prop)}
           >
             <Settings2 className="h-3 w-3" />
@@ -449,7 +454,8 @@ const SortableColumnHead = memo(function SortableColumnHead({
         <Button
           variant="ghost"
           size="icon"
-          className="h-6 w-6 opacity-0 group-hover/head:opacity-100 shrink-0"
+          aria-label="Eliminar columna"
+          className="h-6 w-6 opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100 pointer-coarse:size-8 pointer-coarse:opacity-100 shrink-0"
           onClick={() => onDelete(prop.id)}
         >
           <Trash2 className="h-3 w-3" />
@@ -504,6 +510,11 @@ export default function DatabaseView() {
   const [colType, setColType] = useState<Property["type"]>("TEXT");
   const [colRelationDatabaseId, setColRelationDatabaseId] = useState("");
 
+  const [pendingDelete, setPendingDelete] = useState<{
+    type: "row" | "column";
+    id: string;
+  } | null>(null);
+
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
 
@@ -546,8 +557,8 @@ export default function DatabaseView() {
   );
 
   const handleDeleteRow = useCallback(
-    (rowId: string) => deleteRow.mutate(rowId),
-    [deleteRow]
+    (rowId: string) => setPendingDelete({ type: "row", id: rowId }),
+    []
   );
   const handleUpsertCell = useCallback(
     (rowId: string, propertyId: string, value: unknown) =>
@@ -629,14 +640,14 @@ export default function DatabaseView() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button variant="ghost" size="icon" aria-label="Volver" onClick={() => navigate(-1)}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           {editingName ? (
             <Input
-              className="text-2xl font-bold h-auto py-0 px-1 border-none shadow-none focus-visible:ring-1 w-64"
+              className="text-2xl font-bold h-auto py-0 px-1 border-none shadow-none focus-visible:ring-1 max-w-64"
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               onBlur={() => {
@@ -656,7 +667,7 @@ export default function DatabaseView() {
             />
           ) : (
             <h1
-              className="text-2xl font-bold tracking-tight cursor-pointer hover:bg-muted/50 rounded px-1 -mx-1"
+              className="min-w-0 wrap-anywhere text-xl sm:text-2xl font-bold tracking-tight cursor-pointer hover:bg-muted/50 rounded px-1 -mx-1"
               onClick={() => {
                 setNameDraft(database.name);
                 setEditingName(true);
@@ -697,7 +708,7 @@ export default function DatabaseView() {
       </div>
 
       {properties.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-6 sm:p-12 text-center">
           <Columns3 className="h-12 w-12 text-muted-foreground mb-4" />
           <h2 className="text-lg font-semibold">Sin columnas aún</h2>
           <p className="text-sm text-muted-foreground mt-1 mb-4">
@@ -748,14 +759,15 @@ export default function DatabaseView() {
                           setOriginalOptions(opts);
                           setNewOption("");
                         }}
-                        onDelete={(propId) => deleteProperty.mutate(propId)}
+                        onDelete={(propId) => setPendingDelete({ type: "column", id: propId })}
                       />
                     ))}
                     <TableHead className="w-10">
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
+                        aria-label="Añadir columna"
+                        className="h-7 w-7 pointer-coarse:size-9"
                         onClick={() => setAddColOpen(true)}
                       >
                         <Plus className="h-4 w-4" />
@@ -793,7 +805,7 @@ export default function DatabaseView() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="w-full text-muted-foreground"
+                      className="w-full text-muted-foreground max-lg:sticky max-lg:left-2 max-lg:w-auto"
                       onClick={() => createRow.mutate(undefined)}
                       disabled={createRow.isPending}
                     >
@@ -811,6 +823,42 @@ export default function DatabaseView() {
           </Table>
         </div>
       )}
+
+      <Dialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {pendingDelete?.type === "column" ? "Eliminar columna" : "Eliminar fila"}
+            </DialogTitle>
+            <DialogDescription>
+              {pendingDelete?.type === "column"
+                ? "Se eliminará la columna con los datos de todas sus filas. Esta acción no se puede deshacer."
+                : "Se eliminará la fila con todos sus datos. Esta acción no se puede deshacer."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancelar</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!pendingDelete) return;
+                const mutation = pendingDelete.type === "column" ? deleteProperty : deleteRow;
+                mutation.mutate(pendingDelete.id);
+                setPendingDelete(null);
+              }}
+            >
+              Eliminar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit SELECT Options Dialog */}
       <Dialog

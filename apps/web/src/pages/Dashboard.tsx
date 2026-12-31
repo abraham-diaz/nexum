@@ -237,30 +237,30 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <Card>
-          <CardHeader>
-            <CardDescription>Proyectos totales</CardDescription>
-            <CardTitle className="text-3xl flex items-center gap-3">
-              <FolderKanban className="h-6 w-6 text-muted-foreground" />
+          <CardHeader className="flex-1 content-between">
+            <CardDescription className="max-sm:text-xs">Proyectos totales</CardDescription>
+            <CardTitle className="text-2xl sm:text-3xl flex items-center gap-3">
+              <FolderKanban className="h-6 w-6 text-muted-foreground max-sm:hidden" />
               {safeProjects.length}
             </CardTitle>
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader>
-            <CardDescription>Bases de datos</CardDescription>
-            <CardTitle className="text-3xl flex items-center gap-3">
-              <Database className="h-6 w-6 text-muted-foreground" />
+          <CardHeader className="flex-1 content-between">
+            <CardDescription className="max-sm:text-xs">Bases de datos</CardDescription>
+            <CardTitle className="text-2xl sm:text-3xl flex items-center gap-3">
+              <Database className="h-6 w-6 text-muted-foreground max-sm:hidden" />
               {safeDatabases.length}
             </CardTitle>
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader>
-            <CardDescription>Documentos</CardDescription>
-            <CardTitle className="text-3xl flex items-center gap-3">
-              <FileText className="h-6 w-6 text-muted-foreground" />
+          <CardHeader className="flex-1 content-between">
+            <CardDescription className="max-sm:text-xs">Documentos</CardDescription>
+            <CardTitle className="text-2xl sm:text-3xl flex items-center gap-3">
+              <FileText className="h-6 w-6 text-muted-foreground max-sm:hidden" />
               {safeDocuments.length}
             </CardTitle>
           </CardHeader>
@@ -322,7 +322,7 @@ export default function Dashboard() {
         </div>
 
         {recentProjects.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-6 sm:p-12 text-center">
             <FolderKanban className="h-12 w-12 text-muted-foreground mb-4" />
             <h2 className="text-lg font-semibold">Sin proyectos aun</h2>
             <p className="text-sm text-muted-foreground mt-1 mb-4">

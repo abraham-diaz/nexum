@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Pencil, Trash2, FolderInput, FolderKanban, Loader2 } from "lucide-react";
-import MoveProjectDialog from "@/components/projects/MoveProjectDialog";
+import MoveDialog from "@/components/projects/MoveDialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -279,12 +279,12 @@ export default function Projects() {
         isPending={updateMutation.isPending}
       />
 
-      <MoveProjectDialog
+      <MoveDialog
         open={!!moveTarget}
         onOpenChange={(open) => {
           if (!open) setMoveTarget(null);
         }}
-        project={moveTarget}
+        item={moveTarget && { kind: "project", ...moveTarget }}
       />
 
       <DeleteProjectDialog

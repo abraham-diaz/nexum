@@ -255,6 +255,13 @@ export function updateDatabase(id: string, name: string) {
   });
 }
 
+export function moveDatabase(id: string, projectId: string) {
+  return request<Database>(`/databases/${id}/move`, {
+    method: "PATCH",
+    body: JSON.stringify({ projectId }),
+  });
+}
+
 export function deleteDatabase(id: string) {
   return request<void>(`/databases/${id}`, { method: "DELETE" });
 }
@@ -353,6 +360,13 @@ export function updateDocument(
   return request<Document>(`/documents/${id}`, {
     method: "PATCH",
     body: JSON.stringify(data),
+  });
+}
+
+export function moveDocument(id: string, projectId: string) {
+  return request<Document>(`/documents/${id}/move`, {
+    method: "PATCH",
+    body: JSON.stringify({ projectId }),
   });
 }
 

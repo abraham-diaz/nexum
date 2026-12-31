@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Database, FileText, FolderKanban, Loader2, Plus } from "lucide-react";
+import { Database, FileText, FolderKanban, Loader2 } from "lucide-react";
+import CreateFab from "@/components/CreateFab";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,18 +24,14 @@ import { useCreateProject } from "@/hooks/use-projects";
 import { useCreateDatabase } from "@/hooks/use-databases";
 import { useCreateDocument } from "@/hooks/use-documents";
 import type { Project } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 type CreateType = "document" | "database" | "project";
 
-// x/y place each option on a quarter circle around the button.
 const OPTIONS = [
   {
     type: "document",
     label: "Documento",
     icon: FileText,
-    x: 0,
-    y: -76,
     title: "Nuevo documento",
     placeholder: "Título del documento",
   },
@@ -42,8 +39,6 @@ const OPTIONS = [
     type: "database",
     label: "Base de datos",
     icon: Database,
-    x: -54,
-    y: -54,
     title: "Nueva base de datos",
     placeholder: "Nombre de la base de datos",
   },
@@ -51,8 +46,6 @@ const OPTIONS = [
     type: "project",
     label: "Proyecto",
     icon: FolderKanban,
-    x: -76,
-    y: 0,
     title: "Nuevo proyecto",
     placeholder: "Nombre del proyecto",
   },
@@ -64,7 +57,6 @@ export default function QuickCreate({ projects }: { projects: Project[] }) {
   const createDatabase = useCreateDatabase();
   const createDocument = useCreateDocument();
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [type, setType] = useState<CreateType>("document");
   const [name, setName] = useState("");
@@ -79,24 +71,12 @@ export default function QuickCreate({ projects }: { projects: Project[] }) {
     createProject.isPending || createDatabase.isPending || createDocument.isPending;
   const isError = createProject.isError || createDatabase.isError || createDocument.isError;
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setMenuOpen(false);
-      triggerRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [menuOpen]);
-
   const start = (next: CreateType) => {
     createProject.reset();
     createDatabase.reset();
     createDocument.reset();
     setType(next);
     setName("");
-    setMenuOpen(false);
     setDialogOpen(true);
   };
 
@@ -123,57 +103,15 @@ export default function QuickCreate({ projects }: { projects: Project[] }) {
   };
 
   return (
-    <div>
-      <div
-        aria-hidden
-        className={cn(
-          "fixed inset-0 z-40 bg-black/50 transition-opacity duration-200",
-          !menuOpen && "pointer-events-none opacity-0"
-        )}
-        onClick={() => setMenuOpen(false)}
+    <>
+      <CreateFab
+        ref={triggerRef}
+        options={OPTIONS.map(({ type: optionType, label, icon }) => ({
+          label,
+          icon,
+          onSelect: () => start(optionType),
+        }))}
       />
-
-      <div className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 size-14 md:right-6 md:bottom-6">
-        <Button
-          ref={triggerRef}
-          size="icon"
-          aria-label={menuOpen ? "Cerrar" : "Crear"}
-          aria-expanded={menuOpen}
-          className="relative z-10 size-14 rounded-full shadow-lg"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
-          <Plus
-            className={cn(
-              "size-6 transition-transform duration-200 motion-reduce:transition-none",
-              menuOpen && "rotate-45"
-            )}
-          />
-        </Button>
-
-        {OPTIONS.map(({ type: optionType, label, icon: Icon, x, y }) => (
-          <button
-            key={optionType}
-            type="button"
-            aria-label={label}
-            onClick={() => start(optionType)}
-            style={{ transform: menuOpen ? `translate(${x}px, ${y}px)` : "scale(0.5)" }}
-            className={cn(
-              "group absolute top-1 left-1 flex size-12 items-center justify-center rounded-full border bg-popover text-popover-foreground shadow-md outline-none transition-all duration-200 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none",
-              !menuOpen && "invisible opacity-0"
-            )}
-          >
-            <Icon className="size-5" />
-            <span
-              className={cn(
-                "pointer-events-none absolute rounded-md border bg-popover px-2 py-1 text-xs font-medium whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
-                x === 0 ? "bottom-full mb-2" : "right-full mr-2"
-              )}
-            >
-              {label}
-            </span>
-          </button>
-        ))}
-      </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent
@@ -260,6 +198,6 @@ export default function QuickCreate({ projects }: { projects: Project[] }) {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

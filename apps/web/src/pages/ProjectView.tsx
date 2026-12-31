@@ -13,7 +13,8 @@ import {
   KanbanSquare,
   Table2,
 } from "lucide-react";
-import MoveProjectDialog from "@/components/projects/MoveProjectDialog";
+import MoveDialog, { type MovableItem } from "@/components/projects/MoveDialog";
+import CreateFab from "@/components/CreateFab";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -298,8 +299,7 @@ export default function ProjectView() {
   const [createSubOpen, setCreateSubOpen] = useState(false);
   const [editSubTarget, setEditSubTarget] = useState<Project | null>(null);
   const [deleteSubTarget, setDeleteSubTarget] = useState<Project | null>(null);
-  const [moveSubTarget, setMoveSubTarget] = useState<Project | null>(null);
-  const [moveCurrentOpen, setMoveCurrentOpen] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<MovableItem | null>(null);
 
   const [createDbOpen, setCreateDbOpen] = useState(false);
   const [editDbTarget, setEditDbTarget] = useState<DatabaseType | null>(null);
@@ -339,35 +339,21 @@ export default function ProjectView() {
   const canCreateSub = !isMaxDepth;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-16">
       {/* Header */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Button variant="ghost" size="icon" aria-label="Volver" onClick={() => navigate(-1)}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <h1 className="min-w-0 wrap-anywhere text-xl font-bold tracking-tight sm:text-2xl">{project.name}</h1>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Button variant="outline" onClick={() => setMoveCurrentOpen(true)}>
-            <FolderInput className="mr-2 h-4 w-4" />
-            Mover
-          </Button>
-          {canCreateSub && (
-            <Button variant="outline" onClick={() => setCreateSubOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Subproyecto
-            </Button>
-          )}
-          <Button onClick={() => setCreateDbOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Base de datos
-          </Button>
-          <Button variant="outline" onClick={() => setCreateDocOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Documento
-          </Button>
-        </div>
+        <Button variant="outline" onClick={() =>
+            setMoveTarget({ kind: "project", id: project.id, name: project.name, parentId: project.parentId })
+          }>
+          <FolderInput className="mr-2 h-4 w-4" />
+          Mover proyecto
+        </Button>
       </div>
 
       {/* Empty state */}
@@ -440,7 +426,9 @@ export default function ProjectView() {
                         variant="ghost"
                         size="icon"
                         aria-label="Mover subproyecto"
-                        onClick={() => setMoveSubTarget(child)}
+                        onClick={() =>
+                          setMoveTarget({ kind: "project", id: child.id, name: child.name, parentId: project.id })
+                        }
                       >
                         <FolderInput className="h-4 w-4" />
                       </Button>
@@ -503,6 +491,16 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Mover base de datos"
+                        onClick={() =>
+                          setMoveTarget({ kind: "database", id: db.id, name: db.name, parentId: project.id })
+                        }
+                      >
+                        <FolderInput className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         aria-label="Renombrar base de datos"
                         onClick={() => setEditDbTarget(db)}
                       >
@@ -559,6 +557,16 @@ export default function ProjectView() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Mover documento"
+                        onClick={() =>
+                          setMoveTarget({ kind: "document", id: doc.id, name: doc.title, parentId: project.id })
+                        }
+                      >
+                        <FolderInput className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         aria-label="Renombrar documento"
                         onClick={() => setEditDocTarget(doc)}
                       >
@@ -582,22 +590,12 @@ export default function ProjectView() {
       )}
 
       {/* --- Move dialogs --- */}
-      <MoveProjectDialog
-        open={moveCurrentOpen}
-        onOpenChange={setMoveCurrentOpen}
-        project={{ id: project.id, name: project.name, parentId: project.parentId }}
-      />
-
-      <MoveProjectDialog
-        open={!!moveSubTarget}
+      <MoveDialog
+        open={!!moveTarget}
         onOpenChange={(open) => {
-          if (!open) setMoveSubTarget(null);
+          if (!open) setMoveTarget(null);
         }}
-        project={
-          moveSubTarget
-            ? { id: moveSubTarget.id, name: moveSubTarget.name, parentId: moveSubTarget.parentId }
-            : null
-        }
+        item={moveTarget}
       />
 
       {/* --- Dialogs: Sub-projects --- */}
@@ -761,6 +759,16 @@ export default function ProjectView() {
           });
         }}
         isPending={deleteDocMutation.isPending}
+      />
+
+      <CreateFab
+        options={[
+          { label: "Documento", icon: FileText, onSelect: () => setCreateDocOpen(true) },
+          { label: "Base de datos", icon: Database, onSelect: () => setCreateDbOpen(true) },
+          ...(canCreateSub
+            ? [{ label: "Subproyecto", icon: FolderKanban, onSelect: () => setCreateSubOpen(true) }]
+            : []),
+        ]}
       />
     </div>
   );

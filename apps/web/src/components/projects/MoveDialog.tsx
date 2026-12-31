@@ -9,33 +9,42 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { useProjectChildren, useMoveProject } from "@/hooks/use-projects";
+import { useProjectChildren } from "@/hooks/use-projects";
+import { useMoveItem, type MovableKind } from "@/hooks/use-move";
 import type { Project } from "@/lib/api";
 
-interface MovableProject {
+export interface MovableItem {
+  kind: MovableKind;
   id: string;
   name: string;
+  /** Project that holds it, or null for a root project. */
   parentId: string | null;
 }
+
+const KIND_LABELS: Record<MovableKind, string> = {
+  project: "este proyecto",
+  database: "esta base de datos",
+  document: "este documento",
+};
 
 interface Crumb {
   id: string | null;
   name: string;
 }
 
-const ROOT_CRUMB: Crumb = { id: null, name: "Raíz" };
+const ROOT_CRUMB: Crumb = { id: null, name: "Proyectos" };
 
-export default function MoveProjectDialog({
+export default function MoveDialog({
   open,
   onOpenChange,
-  project,
+  item,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  project: MovableProject | null;
+  item: MovableItem | null;
 }) {
   const [breadcrumb, setBreadcrumb] = useState<Crumb[]>([ROOT_CRUMB]);
-  const moveMutation = useMoveProject();
+  const moveMutation = useMoveItem();
 
   const folder = breadcrumb[breadcrumb.length - 1];
   const { data: children, isLoading } = useProjectChildren(folder.id);
@@ -45,14 +54,20 @@ export default function MoveProjectDialog({
       setBreadcrumb([ROOT_CRUMB]);
       moveMutation.reset();
     }
-  }, [open, project?.id]);
+  }, [open, item?.id]);
 
-  if (!project) return null;
+  if (!item) return null;
 
-  const isCurrentLocation = folder.id === (project.parentId ?? null);
+  const isCurrentLocation = folder.id === item.parentId;
+  // Only projects can live at the root.
+  const needsProject = item.kind !== "project" && folder.id === null;
+
+  // The item itself and the project that already holds it always go first.
+  const isPinned = (child: Project) => child.id === item.id || child.id === item.parentId;
+  const folders = [...(children ?? [])].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a)));
 
   const navigateInto = (target: Project) => {
-    if (target.id === project.id) return;
+    if (target.id === item.id) return;
     setBreadcrumb((prev) => [...prev, { id: target.id, name: target.name }]);
   };
 
@@ -62,7 +77,7 @@ export default function MoveProjectDialog({
 
   const handleMoveHere = () => {
     moveMutation.mutate(
-      { id: project.id, parentId: folder.id },
+      { kind: item.kind, id: item.id, targetId: folder.id },
       { onSuccess: () => onOpenChange(false) }
     );
   };
@@ -71,9 +86,9 @@ export default function MoveProjectDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Mover "{project.name}"</DialogTitle>
+          <DialogTitle>Mover "{item.name}"</DialogTitle>
           <DialogDescription>
-            Navega hasta la carpeta donde quieres mover este proyecto.
+            Entra en el proyecto al que quieres mover {KIND_LABELS[item.kind]}.
           </DialogDescription>
         </DialogHeader>
 
@@ -105,32 +120,34 @@ export default function MoveProjectDialog({
             <div className="flex items-center justify-center p-6">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             </div>
-          ) : children && children.length > 0 ? (
-            children.map((child) => {
-              const isSelf = child.id === project.id;
+          ) : folders.length > 0 ? (
+            folders.map((child) => {
+              const isSelf = child.id === item.id;
+              const isCurrent = child.id === item.parentId;
+              // Opening the current project only helps to reach its other subprojects.
+              const otherChildren =
+                (child._count?.children ?? 0) - (item.kind === "project" ? 1 : 0);
+              const isDisabled = isSelf || (isCurrent && otherChildren <= 0);
               return (
                 <button
                   key={child.id}
-                  disabled={isSelf}
+                  disabled={isDisabled}
                   onClick={() => navigateInto(child)}
                   className="flex w-full items-center gap-2 px-3 py-2 text-sm text-left transition-colors hover:bg-muted/50 disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                 >
                   <FolderKanban className="h-4 w-4 text-muted-foreground shrink-0" />
                   <span className="truncate">{child.name}</span>
-                  {isSelf && (
-                    <span className="ml-auto text-xs text-muted-foreground shrink-0">
-                      (este proyecto)
-                    </span>
-                  )}
-                  {!isSelf && (
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  )}
+                  <span className="ml-auto flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                    {isSelf && "Este proyecto"}
+                    {isCurrent && "Ubicación actual"}
+                    {!isDisabled && <ChevronRight className="h-3.5 w-3.5" />}
+                  </span>
                 </button>
               );
             })
           ) : (
             <p className="p-4 text-sm text-muted-foreground text-center">
-              No hay subcarpetas aquí.
+              No hay subproyectos aquí.
             </p>
           )}
         </div>
@@ -139,7 +156,7 @@ export default function MoveProjectDialog({
           <p className="text-sm text-destructive">
             {moveMutation.error instanceof Error
               ? moveMutation.error.message
-              : "No se pudo mover el proyecto."}
+              : "No se pudo mover."}
           </p>
         )}
 
@@ -149,14 +166,22 @@ export default function MoveProjectDialog({
           </Button>
           <Button
             onClick={handleMoveHere}
-            disabled={isCurrentLocation || moveMutation.isPending}
+            disabled={isCurrentLocation || needsProject || moveMutation.isPending}
           >
             {moveMutation.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <FolderInput className="mr-2 h-4 w-4" />
             )}
-            <span className="truncate">Mover a "{folder.name}"</span>
+            <span className="truncate">
+              {needsProject
+                ? "Elige un proyecto"
+                : isCurrentLocation
+                  ? "Ya está aquí"
+                  : folder.id === null
+                    ? "Convertir en proyecto principal"
+                    : `Mover a "${folder.name}"`}
+            </span>
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -17,6 +17,8 @@ export function useProject(id: string) {
     queryFn: () => api.getProject(id),
     enabled: !!id,
     staleTime: 60_000,
+    // Row edits don't invalidate projects, and the cards here preview rows.
+    refetchOnMount: "always",
   });
 }
 

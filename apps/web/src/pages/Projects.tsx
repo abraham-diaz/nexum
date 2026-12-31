@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Plus, FolderKanban, Loader2 } from "lucide-react";
 import CreateFab from "@/components/CreateFab";
 import MoveDialog from "@/components/projects/MoveDialog";
-import ProjectCard, { type ProjectContent } from "@/components/projects/ProjectCard";
+import ProjectCard from "@/components/projects/ProjectCard";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,8 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useDatabases } from "@/hooks/use-databases";
-import { useDocuments } from "@/hooks/use-documents";
+import { useProjectContents } from "@/hooks/use-project-contents";
 import {
   useProjects,
   useCreateProject,
@@ -133,11 +132,6 @@ type SortOrder = "recent" | "name";
 // Filtering a handful of projects is slower than looking at them.
 const TOOLS_THRESHOLD = 6;
 
-const byNewest = (a: ProjectContent, b: ProjectContent) => b.updatedAt.localeCompare(a.updatedAt);
-
-const newest = (own: string, contents: ProjectContent[] = []) =>
-  contents.reduce((latest, { updatedAt }) => (updatedAt > latest ? updatedAt : latest), own);
-
 const normalize = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -153,44 +147,11 @@ export default function Projects() {
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [moveTarget, setMoveTarget] = useState<Project | null>(null);
 
-  const { data: databases } = useDatabases();
-  const { data: documents } = useDocuments();
-  const contentsLoaded = !!databases && !!documents;
-
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<SortOrder>("recent");
   const showTools = (projects?.length ?? 0) >= TOOLS_THRESHOLD;
 
-  const projectItems = useMemo(() => {
-    const byProject = new Map<string, ProjectContent[]>();
-    const add = (projectId: string, content: ProjectContent) => {
-      const list = byProject.get(projectId);
-      if (list) list.push(content);
-      else byProject.set(projectId, [content]);
-    };
-    for (const { id, name, updatedAt, projectId } of databases ?? []) {
-      add(projectId, { id, type: "database", name, updatedAt });
-    }
-    for (const { id, title, updatedAt, projectId } of documents ?? []) {
-      add(projectId, { id, type: "document", name: title, updatedAt });
-    }
-
-    return (projects ?? []).map((project) => {
-      // Editing something inside a project does not touch the project's own date.
-      const subprojects = (project.children ?? []).map(({ id, name, updatedAt }) => ({
-        id,
-        type: "project" as const,
-        name,
-        updatedAt: newest(updatedAt, byProject.get(id)),
-      }));
-      const items = byProject.get(project.id) ?? [];
-      return {
-        project,
-        contents: [...subprojects.sort(byNewest), ...items.sort(byNewest)],
-        updatedAt: newest(project.updatedAt, [...subprojects, ...items]),
-      };
-    });
-  }, [projects, databases, documents]);
+  const projectItems = useProjectContents(projects);
 
   const visibleProjects = useMemo(() => {
     const query = showTools ? normalize(filter.trim()) : "";
@@ -267,15 +228,13 @@ export default function Projects() {
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-              {visibleProjects.map(({ project, contents, updatedAt }) => (
+              {visibleProjects.map((item) => (
                 <ProjectCard
-                  key={project.id}
-                  project={project}
-                  contents={contentsLoaded ? contents : undefined}
-                  updatedAt={updatedAt}
-                  onMove={() => setMoveTarget(project)}
-                  onRename={() => setEditTarget(project)}
-                  onDelete={() => setDeleteTarget(project)}
+                  key={item.project.id}
+                  item={item}
+                  onMove={() => setMoveTarget(item.project)}
+                  onRename={() => setEditTarget(item.project)}
+                  onDelete={() => setDeleteTarget(item.project)}
                 />
               ))}
             </div>

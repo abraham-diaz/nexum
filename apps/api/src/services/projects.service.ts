@@ -4,6 +4,8 @@ import { indexProject, removeFromIndex } from './orama-index.service.js';
 // Projects can be nested at most 3 levels deep: root (0) -> child (1) -> grandchild (2).
 const MAX_PROJECT_DEPTH = 2;
 
+const DATABASE_PREVIEW_ROWS = 4;
+
 async function getDepth(projectId: string): Promise<number> {
   let depth = 0;
   let current = await prisma.project.findUnique({
@@ -57,9 +59,31 @@ export function findById(id: string) {
     include: {
       children: {
         orderBy: { updatedAt: 'desc' },
-        include: { _count: { select: { databases: true, children: true, documents: true } } },
+        include: {
+          children: { select: { id: true, name: true, updatedAt: true } },
+          _count: { select: { databases: true, children: true, documents: true } },
+        },
       },
-      databases: { orderBy: { createdAt: 'desc' } },
+      databases: {
+        orderBy: { createdAt: 'desc' },
+        include: {
+          _count: { select: { rows: true } },
+          // Preview: the first rows, each with only its title (first text property).
+          rows: {
+            orderBy: { order: 'asc' },
+            take: DATABASE_PREVIEW_ROWS,
+            select: {
+              id: true,
+              cells: {
+                where: { property: { type: 'TEXT' } },
+                orderBy: { property: { order: 'asc' } },
+                take: 1,
+                select: { value: true },
+              },
+            },
+          },
+        },
+      },
       documents: { orderBy: { createdAt: 'desc' } },
       parent: { select: { id: true, name: true, parentId: true } },
     },

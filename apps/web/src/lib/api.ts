@@ -107,13 +107,13 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
   _count?: { databases: number; children: number; documents: number };
-  /** Sent by the project list, not by create or update. */
+  /** Sent when projects are listed, not by create or update. */
   children?: { id: string; name: string; updatedAt: string }[];
 }
 
 export interface ProjectDetail extends Omit<Project, "_count" | "children"> {
   children: Project[];
-  databases: Database[];
+  databases: ProjectDatabase[];
   documents: Document[];
   parent: { id: string; name: string; parentId: string | null } | null;
 }
@@ -125,6 +125,12 @@ export interface Database {
   projectId: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A database as its project shows it: the first rows, each with only its title cell. */
+export interface ProjectDatabase extends Database {
+  rows: { id: string; cells: { value: unknown }[] }[];
+  _count: { rows: number };
 }
 
 export interface DatabaseTemplate {

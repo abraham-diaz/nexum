@@ -5,9 +5,10 @@ import {
   Trash2,
   GripVertical,
   Calendar,
+  CalendarX2,
+  Flag,
   Hash,
-  X,
-  AlignLeft,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,11 +45,18 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   normalizeOptions,
   normalizeMultiValue,
-  getContrastText,
   type SelectOption,
 } from "@/lib/select-options";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { LabelPicker } from "@/components/database/LabelPicker";
+import { OptionBadge, OptionSelect } from "@/components/database/OptionSelect";
+import { cn } from "@/lib/utils";
+import {
+  isDueDateName,
+  isFinishedOption,
+  isPriorityName,
+  isStartDateName,
+} from "@/lib/task-status";
 
 function EditableTitle({
   value,
@@ -76,7 +84,7 @@ function EditableTitle({
   if (!editing) {
     return (
       <p
-        className="text-sm font-medium leading-tight flex-1 min-w-0 cursor-text rounded px-1 -mx-1 hover:bg-muted/50"
+        className="text-sm font-medium leading-tight flex-1 min-w-0 wrap-anywhere cursor-text rounded px-1 -mx-1 hover:bg-muted/50"
         onClick={(e) => {
           e.stopPropagation();
           setDraft(value);
@@ -114,7 +122,10 @@ interface KanbanBoardProps {
   groupByProperty: Property;
   properties: Property[];
   rows: Row[];
-  onCreateRow: (cells?: { propertyId: string; value: unknown }[]) => void;
+  onCreateRow: (
+    cells: { propertyId: string; value: unknown }[] | undefined,
+    onCreated: (rowId: string) => void
+  ) => void;
   onUpdateCell: (rowId: string, propertyId: string, value: unknown) => void;
   onDeleteRow: (rowId: string) => void;
   onReorderRows: (orderedIds: string[]) => void;
@@ -161,16 +172,31 @@ function CardDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-lg">{title || "Sin título"}</DialogTitle>
-          <DialogDescription className="sr-only">
-            Detalle de la tarjeta
-          </DialogDescription>
+      <DialogContent
+        className="sm:max-w-lg max-h-[85dvh]"
+        onOpenAutoFocus={(e) => {
+          // Only an unnamed task opens ready to type its title.
+          if (!title) return;
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>{title || "Sin título"}</DialogTitle>
+          <DialogDescription>Detalle de la tarjeta</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 pt-2">
+        {titleProp && (
+          <DetailTitleField
+            label={titleProp.name}
+            value={title}
+            onSave={(val) => onUpdateCell(row.id, titleProp.id, val || null)}
+          />
+        )}
+
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4">
           {properties.map((prop) => {
+            if (prop.id === titleProp?.id) return null;
             const value = cellMap.get(prop.id) ?? null;
 
             if (prop.type === "TEXT") {
@@ -179,7 +205,6 @@ function CardDetailDialog({
                   key={prop.id}
                   label={prop.name}
                   value={String(value ?? "")}
-                  multiline={prop.id !== titleProp?.id}
                   onSave={(val) => onUpdateCell(row.id, prop.id, val || null)}
                 />
               );
@@ -265,17 +290,8 @@ function CardDetailDialog({
   );
 }
 
-function DetailTextField({
-  label,
-  value,
-  multiline,
-  onSave,
-}: {
-  label: string;
-  value: string;
-  multiline?: boolean;
-  onSave: (value: string) => void;
-}) {
+/** Draft of a text cell that is saved on blur, and also when the dialog closes first. */
+function useTextDraft(value: string, onSave: (value: string) => void, trim: boolean) {
   const [draft, setDraft] = useState(value);
 
   // Keep a ref always pointing to the latest commit logic so the unmount
@@ -283,7 +299,7 @@ function DetailTextField({
   const commitRef = useRef<() => void>();
   useEffect(() => {
     commitRef.current = () => {
-      const normalized = multiline ? draft : draft.trim();
+      const normalized = trim ? draft.trim() : draft;
       if (normalized !== value) onSave(normalized);
     };
   });
@@ -296,30 +312,62 @@ function DetailTextField({
     return () => commitRef.current?.();
   }, []);
 
-  const commit = () => commitRef.current?.();
+  return { draft, setDraft, commit: () => commitRef.current?.() };
+}
+
+function DetailTitleField({
+  label,
+  value,
+  onSave,
+}: {
+  label: string;
+  value: string;
+  onSave: (value: string) => void;
+}) {
+  const { draft, setDraft, commit } = useTextDraft(value, onSave, true);
 
   return (
-    <div className="space-y-1.5">
+    <textarea
+      aria-label={label}
+      rows={1}
+      className="-mx-2 -mt-2 mr-6 field-sizing-content resize-none rounded-md bg-transparent px-2 py-1 text-lg font-semibold leading-snug outline-none placeholder:text-muted-foreground hover:bg-muted/50 focus:bg-transparent focus:ring-1 focus:ring-ring"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value.replace(/\n/g, " "))}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        e.currentTarget.blur();
+      }}
+      placeholder="Sin título"
+    />
+  );
+}
+
+function DetailTextField({
+  label,
+  value,
+  onSave,
+}: {
+  label: string;
+  value: string;
+  onSave: (value: string) => void;
+}) {
+  const { draft, setDraft, commit } = useTextDraft(value, onSave, false);
+
+  return (
+    <div className="col-span-2 space-y-1.5">
       <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
         {label}
       </label>
-      {multiline ? (
-        <textarea
-          className="w-full min-h-20 rounded-md border border-input bg-background px-3 py-2 text-sm resize-y focus:outline-none focus:ring-1 focus:ring-ring"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          placeholder={`Escribe aquí...`}
-        />
-      ) : (
-        <Input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === "Enter" && commit()}
-          placeholder={`Escribe aquí...`}
-        />
-      )}
+      <textarea
+        aria-label={label}
+        className="w-full min-h-20 rounded-md border border-input bg-background px-3 py-2 text-sm resize-y focus:outline-none focus:ring-1 focus:ring-ring"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        placeholder="Escribe aquí..."
+      />
     </div>
   );
 }
@@ -351,6 +399,7 @@ function DetailNumberField({
       </label>
       <Input
         type="number"
+        aria-label={label}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -372,35 +421,17 @@ function DetailSelectField({
   options: SelectOption[];
   onSave: (value: string) => void;
 }) {
-  const match = options.find((o) => o.value === value);
   return (
     <div className="space-y-1.5">
       <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
         {label}
       </label>
-      <select
-        className="flex h-9 w-full rounded-md border border-input bg-background text-foreground px-3 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+      <OptionSelect
+        label={label}
         value={value}
-        onChange={(e) => onSave(e.target.value)}
-      >
-        <option value="">--</option>
-        {options.map((opt) => (
-          <option key={opt.id} value={opt.value}>
-            {opt.value}
-          </option>
-        ))}
-      </select>
-      {value && (
-        <span
-          className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
-          style={{
-            backgroundColor: match?.color ?? "#8590a2",
-            color: getContrastText(match?.color ?? "#8590a2"),
-          }}
-        >
-          {value}
-        </span>
-      )}
+        items={options.map((o) => ({ ...o, label: o.value }))}
+        onSave={(next) => onSave(next ?? "")}
+      />
     </div>
   );
 }
@@ -419,29 +450,35 @@ function DetailMultiSelectField({
   onCreate: (name: string, color: string) => void;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="col-span-2 space-y-1.5">
       <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
         {label}
       </label>
-      {selected.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {selected.map((val) => {
-            const opt = options.find((o) => o.value === val);
-            const color = opt?.color ?? "#8590a2";
-            return (
-              <span
-                key={val}
-                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
-                style={{ backgroundColor: color, color: getContrastText(color) }}
-              >
-                {val}
-              </span>
-            );
-          })}
-        </div>
-      )}
-      <div className="rounded-md border p-2">
-        <LabelPicker options={options} selected={selected} onToggle={onToggle} onCreate={onCreate} />
+      <div className="flex flex-wrap items-center gap-1.5">
+        {selected.map((val) => (
+          <OptionBadge
+            key={val}
+            label={val}
+            color={options.find((o) => o.value === val)?.color}
+          />
+        ))}
+        {/* Modal, or the dialog's scroll lock would also freeze the list inside. */}
+        <Popover modal>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" aria-label={`Elegir ${label.toLowerCase()}`}>
+              <Plus className="size-3.5" />
+              {selected.length > 0 ? "Cambiar" : "Añadir"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-3" align="start">
+            <LabelPicker
+              options={options}
+              selected={selected}
+              onToggle={onToggle}
+              onCreate={onCreate}
+            />
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
   );
@@ -463,6 +500,7 @@ function DetailDateField({
       </label>
       <Input
         type="date"
+        aria-label={label}
         value={value}
         onChange={(e) => onSave(e.target.value)}
       />
@@ -476,14 +514,14 @@ function DescriptionPreview({ text }: { text: string }) {
 
   if (!hasList) {
     return (
-      <p className="text-xs text-muted-foreground whitespace-pre-line line-clamp-4 px-1">
+      <p className="text-xs text-muted-foreground whitespace-pre-line line-clamp-4 wrap-anywhere">
         {text}
       </p>
     );
   }
 
   return (
-    <div className="text-xs text-muted-foreground px-1 space-y-0.5">
+    <div className="text-xs text-muted-foreground wrap-anywhere space-y-0.5">
       {lines.map((line, i) =>
         /^[-*]\s/.test(line) ? (
           <div key={i} className="flex gap-1.5 items-start">
@@ -498,6 +536,62 @@ function DescriptionPreview({ text }: { text: string }) {
   );
 }
 
+function formatDay(date: string) {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("es", { month: "short", day: "numeric" });
+}
+
+function isPast(date: string) {
+  const now = new Date();
+  return new Date(`${date}T00:00:00`) < new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+/** Dates of a card: start and due read as one range, any other keeps its own chip. */
+function CardDates({
+  dates,
+  isFinished,
+}: {
+  dates: { id: string; name: string; value: string }[];
+  isFinished: boolean;
+}) {
+  const start = dates.find((d) => isStartDateName(d.name));
+  const due = dates.find((d) => d !== start && isDueDateName(d.name));
+  const others = dates.filter((d) => d !== start && d !== due);
+  const isOverdue = !!due && !isFinished && isPast(due.value);
+  const DueIcon = isOverdue ? CalendarX2 : Calendar;
+
+  return (
+    <>
+      {(start || due) && (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 text-[11px] text-muted-foreground",
+            isOverdue && "font-medium text-red-700 dark:text-destructive"
+          )}
+          title={[start, due].flatMap((d) => (d ? [`${d.name}: ${d.value}`] : [])).join("\n")}
+        >
+          <DueIcon className="size-3" />
+          {start && due
+            ? `${formatDay(start.value)} → ${formatDay(due.value)}`
+            : due
+              ? `Hasta el ${formatDay(due.value)}`
+              : start && `Desde el ${formatDay(start.value)}`}
+          {isOverdue && <span className="sr-only">(vencida)</span>}
+        </span>
+      )}
+      {others.map((d) => (
+        <span
+          key={d.id}
+          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+          title={`${d.name}: ${d.value}`}
+        >
+          <Calendar className="size-3" />
+          {formatDay(d.value)}
+        </span>
+      ))}
+    </>
+  );
+}
+
 // --- Sortable Card ---
 
 const SortableCard = memo(function SortableCard({
@@ -508,8 +602,7 @@ const SortableCard = memo(function SortableCard({
   labelProps,
   dateProps,
   numberProps,
-  groupByProperty,
-  options,
+  isFinished,
   onUpdateCell,
   onDeleteRow,
   onOpenDetail,
@@ -522,8 +615,7 @@ const SortableCard = memo(function SortableCard({
   labelProps: Property[];
   dateProps: Property[];
   numberProps: Property[];
-  groupByProperty: Property;
-  options: string[];
+  isFinished: boolean;
   onUpdateCell: (rowId: string, propertyId: string, value: unknown) => void;
   onDeleteRow: (rowId: string) => void;
   onOpenDetail: (rowId: string) => void;
@@ -555,17 +647,41 @@ const SortableCard = memo(function SortableCard({
     ? String(cellByPropertyId.get(descriptionProp.id) ?? "")
     : "";
 
+  const labels = labelProps.flatMap((lp) => {
+    const opts = normalizeOptions(lp.config);
+    return normalizeMultiValue(cellByPropertyId.get(lp.id)).map((val) => ({
+      key: `${lp.id}:${val}`,
+      value: val,
+      color: opts.find((o) => o.value === val)?.color,
+    }));
+  });
+  const badges = badgeProps.flatMap((bp) => {
+    const value = String(cellByPropertyId.get(bp.id) ?? "");
+    if (!value) return [];
+    const color = normalizeOptions(bp.config).find((o) => o.value === value)?.color;
+    return [{ id: bp.id, name: bp.name, value, color }];
+  });
+  const numbers = numberProps.flatMap((np) => {
+    const value = cellByPropertyId.get(np.id);
+    return value == null ? [] : [{ id: np.id, name: np.name, value: String(value) }];
+  });
+  const dates = dateProps.flatMap((dp) => {
+    const value = String(cellByPropertyId.get(dp.id) ?? "");
+    return value ? [{ id: dp.id, name: dp.name, value }] : [];
+  });
+  const hasDetails = badges.length > 0 || numbers.length > 0 || dates.length > 0;
+
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className="group/card rounded-md border bg-background p-3 shadow-sm space-y-2 cursor-pointer hover:border-foreground/20 transition-colors"
+      className="group/card relative rounded-md border bg-background p-3 shadow-sm space-y-2 cursor-pointer hover:border-foreground/20 transition-colors"
       onClick={() => onOpenDetail(row.id)}
     >
-      {/* Title row with grip + delete */}
       <div className="flex items-start gap-1.5">
         <button
-          className="cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground mt-0.5"
+          aria-label="Mover tarjeta"
+          className="relative touch-none cursor-grab active:cursor-grabbing text-muted-foreground/40 pointer-coarse:text-muted-foreground hover:text-muted-foreground mt-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
           onClick={(e) => e.stopPropagation()}
           {...attributes}
           {...listeners}
@@ -580,138 +696,102 @@ const SortableCard = memo(function SortableCard({
             }
           }}
         />
+      </div>
+
+      {/* Quick actions float over the card so they take no room until needed.
+          On touch screens they are in the task itself. */}
+      <div
+        className="absolute top-2 right-2 flex gap-0.5 rounded-md border bg-background p-0.5 opacity-0 pointer-events-none transition-opacity pointer-coarse:hidden group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-data-[state=open]:opacity-100 has-data-[state=open]:pointer-events-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {labelProps.map((lp) => {
+          const selected = normalizeMultiValue(cellByPropertyId.get(lp.id));
+          return (
+            <Popover key={lp.id}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Elegir ${lp.name.toLowerCase()}`}
+                  title={lp.name}
+                  className="text-muted-foreground"
+                >
+                  <Tag />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-3" align="end">
+                <LabelPicker
+                  options={normalizeOptions(lp.config)}
+                  selected={selected}
+                  onToggle={(val) => {
+                    const next = selected.includes(val)
+                      ? selected.filter((v) => v !== val)
+                      : [...selected, val];
+                    onUpdateCell(row.id, lp.id, next);
+                  }}
+                  onCreate={(name, color) => {
+                    onAddOption(lp.id, { id: crypto.randomUUID(), value: name, color });
+                    onUpdateCell(row.id, lp.id, [...selected, name]);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          );
+        })}
         <Button
           variant="ghost"
-          size="icon"
-          className="h-5 w-5 shrink-0 opacity-0 group-hover/card:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDeleteRow(row.id);
-          }}
+          size="icon-xs"
+          aria-label="Eliminar tarjeta"
+          title="Eliminar"
+          className="text-muted-foreground hover:text-destructive"
+          onClick={() => onDeleteRow(row.id)}
         >
-          <Trash2 className="h-3 w-3" />
+          <Trash2 />
         </Button>
       </div>
 
-      {/* Labels (multi-select tags) */}
-      {labelProps.length > 0 && (
-        <div className="flex flex-wrap gap-1 items-center" onClick={(e) => e.stopPropagation()}>
-          {labelProps.map((lp) => {
-            const opts = normalizeOptions(lp.config);
-            const selected = normalizeMultiValue(cellByPropertyId.get(lp.id));
-            return (
-              <div key={lp.id} className="flex flex-wrap gap-1 items-center">
-                {selected.map((val) => {
-                  const opt = opts.find((o) => o.value === val);
-                  const color = opt?.color ?? "#8590a2";
-                  return (
-                    <span
-                      key={val}
-                      className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
-                      style={{ backgroundColor: color, color: getContrastText(color) }}
-                    >
-                      {val}
-                    </span>
-                  );
-                })}
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      title={`Añadir ${lp.name}`}
-                      className="h-5 w-5 rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground/60 flex items-center justify-center hover:bg-muted hover:text-foreground shrink-0"
-                    >
-                      <Plus className="h-3 w-3" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-3" align="start">
-                    <LabelPicker
-                      options={opts}
-                      selected={selected}
-                      onToggle={(val) => {
-                        const next = selected.includes(val)
-                          ? selected.filter((v) => v !== val)
-                          : [...selected, val];
-                        onUpdateCell(row.id, lp.id, next);
-                      }}
-                      onCreate={(name, color) => {
-                        onAddOption(lp.id, { id: crypto.randomUUID(), value: name, color });
-                        onUpdateCell(row.id, lp.id, [...selected, name]);
-                      }}
-                    />
-                  </PopoverContent>
-                </Popover>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {/* Lined up with the title, past the grip. */}
+      {(labels.length > 0 || description || hasDetails) && (
+        <div className="space-y-2 pl-5.5">
+          {labels.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              {labels.map((label) => (
+                <OptionBadge key={label.key} label={label.value} color={label.color} />
+              ))}
+            </div>
+          )}
 
-      {/* Description preview */}
-      {description && <DescriptionPreview text={description} />}
+          {description && <DescriptionPreview text={description} />}
 
-      {/* Badges, numbers & dates */}
-      {(badgeProps.length > 0 ||
-        numberProps.length > 0 ||
-        dateProps.length > 0) && (
-        <div className="flex flex-wrap gap-1 items-center">
-          {badgeProps.map((bp) => {
-            const val = String(cellByPropertyId.get(bp.id) ?? "");
-            if (!val) return null;
-            const color =
-              normalizeOptions(bp.config).find((o) => o.value === val)?.color ?? "#8590a2";
-            return (
-              <span
-                key={bp.id}
-                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
-                style={{ backgroundColor: color, color: getContrastText(color) }}
-              >
-                {val}
-              </span>
-            );
-          })}
-          {numberProps.map((np) => {
-            const val = cellByPropertyId.get(np.id);
-            if (val == null) return null;
-            return (
-              <span
-                key={np.id}
-                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
-                title={np.name}
-              >
-                <Hash className="h-2.5 w-2.5" />
-                {String(val)}
-              </span>
-            );
-          })}
-          {dateProps.map((dp) => {
-            const val = String(cellByPropertyId.get(dp.id) ?? "");
-            if (!val) return null;
-            const formatted = new Date(
-              val + "T00:00:00"
-            ).toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-            });
-            return (
-              <span
-                key={dp.id}
-                className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
-                title={`${dp.name}: ${val}`}
-              >
-                <Calendar className="h-3 w-3" />
-                {formatted}
-              </span>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Description indicator if no description text but prop exists */}
-      {descriptionProp && !description && (
-        <div className="flex items-center gap-1 text-[11px] text-muted-foreground/40 px-1">
-          <AlignLeft className="h-3 w-3" />
-          <span>Sin descripción</span>
+          {hasDetails && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {badges.map((badge) =>
+                isPriorityName(badge.name) ? (
+                  <span
+                    key={badge.id}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium"
+                    title={`${badge.name}: ${badge.value}`}
+                  >
+                    <Flag className="size-3 fill-current" style={{ color: badge.color }} />
+                    {badge.value}
+                  </span>
+                ) : (
+                  <OptionBadge key={badge.id} label={badge.value} color={badge.color} />
+                )
+              )}
+              {numbers.map((number) => (
+                <span
+                  key={number.id}
+                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+                  title={number.name}
+                >
+                  <Hash className="size-3" />
+                  {number.value}
+                </span>
+              ))}
+              <CardDates dates={dates} isFinished={isFinished} />
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -749,6 +829,8 @@ export default function KanbanBoard({
 }: KanbanBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detailRowId, setDetailRowId] = useState<string | null>(null);
+  // Taking the last card out must not remove its column in the middle of the drag.
+  const [keepUncategorized, setKeepUncategorized] = useState(false);
 
   const selectOptions = useMemo(
     () => normalizeOptions(groupByProperty.config),
@@ -757,6 +839,10 @@ export default function KanbanBoard({
   const options = useMemo(() => selectOptions.map((o) => o.value), [selectOptions]);
   const colorByValue = useMemo(
     () => new Map(selectOptions.map((o) => [o.value, o.color])),
+    [selectOptions]
+  );
+  const finishedColumns = useMemo(
+    () => new Set(selectOptions.filter(isFinishedOption).map((o) => o.value)),
     [selectOptions]
   );
   const columns = [...options, "__uncategorized__"];
@@ -815,6 +901,7 @@ export default function KanbanBoard({
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as string);
+    setKeepUncategorized(groupedRows["__uncategorized__"].length > 0);
   };
 
   const handleDragOver = (event: DragOverEvent) => {
@@ -836,6 +923,7 @@ export default function KanbanBoard({
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveId(null);
+    setKeepUncategorized(false);
     if (!over) return;
 
     const activeRowId = active.id as string;
@@ -900,6 +988,14 @@ export default function KanbanBoard({
     return rectIntersection(args);
   };
 
+  const visibleColumns = columns.filter(
+    (col) =>
+      col !== "__uncategorized__" ||
+      options.length === 0 ||
+      keepUncategorized ||
+      groupedRows[col].length > 0
+  );
+
   const activeRow = activeId ? rows.find((r) => r.id === activeId) : null;
   const detailRow = detailRowId
     ? rows.find((r) => r.id === detailRowId)
@@ -917,9 +1013,17 @@ export default function KanbanBoard({
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
+        onDragCancel={() => {
+          setActiveId(null);
+          setKeepUncategorized(false);
+        }}
       >
-        <div className="flex gap-4 overflow-x-auto pb-4 h-[calc(100vh-11.5rem)] min-h-100">
-          {columns.map((col) => {
+        <div
+          className={`flex gap-3 sm:gap-4 overflow-x-auto pb-4 h-[calc(100dvh-12.75rem)] min-h-100 md:h-[calc(100dvh-7.25rem)] ${
+            activeId ? "" : "max-md:snap-x max-md:snap-proximity"
+          }`}
+        >
+          {visibleColumns.map((col) => {
             const colRows = groupedRows[col] ?? [];
             const isUncategorized = col === "__uncategorized__";
             const label = isUncategorized ? "Sin categoría" : col;
@@ -928,7 +1032,7 @@ export default function KanbanBoard({
             return (
               <div
                 key={col}
-                className="flex flex-col h-full min-w-70 max-w-[320px] shrink-0 rounded-lg bg-muted/30 border"
+                className="flex flex-col h-full w-70 md:w-75 shrink-0 snap-start rounded-lg bg-muted/30 border"
               >
                 {/* Column header */}
                 <div className="flex items-center justify-between px-3 py-2 border-b shrink-0">
@@ -962,8 +1066,7 @@ export default function KanbanBoard({
                         labelProps={labelProps}
                         dateProps={dateProps}
                         numberProps={numberProps}
-                        groupByProperty={groupByProperty}
-                        options={options}
+                        isFinished={finishedColumns.has(col)}
                         onUpdateCell={onUpdateCell}
                         onDeleteRow={onDeleteRow}
                         onOpenDetail={handleOpenDetail}
@@ -989,7 +1092,8 @@ export default function KanbanBoard({
                               value: col,
                             },
                           ];
-                      onCreateRow(cells);
+                      // Opens as soon as the new row is in the list, ready to name it.
+                      onCreateRow(cells, setDetailRowId);
                     }}
                   >
                     {isCreating ? (

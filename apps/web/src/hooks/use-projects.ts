@@ -17,11 +17,13 @@ export function useProject(id: string) {
     queryFn: () => api.getProject(id),
     enabled: !!id,
     staleTime: 60_000,
+    // Row edits don't invalidate projects, and the cards here preview rows.
+    refetchOnMount: "always",
   });
 }
 
 // Lists the direct children of a project (or root projects when parentId is null).
-// Used by the move-project folder picker to browse the project tree.
+// Used by the move dialog to browse the project tree.
 export function useProjectChildren(parentId: string | null) {
   return useQuery({
     queryKey: ["projects", "children", parentId ?? "root"],
@@ -52,15 +54,6 @@ export function useDeleteProject() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.deleteProject(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
-  });
-}
-
-export function useMoveProject() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, parentId }: { id: string; parentId: string | null }) =>
-      api.moveProject(id, parentId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
   });
 }

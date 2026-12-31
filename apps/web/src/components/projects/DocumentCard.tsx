@@ -3,7 +3,8 @@ import ItemCard, { CardEmpty, type ItemActions } from "@/components/projects/Ite
 import type { Document } from "@/lib/api";
 import { formatRelativeDay } from "@/lib/dates";
 
-const EXCERPT_LENGTH = 240;
+// Enough to fill the four visible lines of a full-width card on a large screen.
+const EXCERPT_LENGTH = 1200;
 
 /** Opening text of a Tiptap document, without its formatting. */
 function excerpt(content: unknown): string {

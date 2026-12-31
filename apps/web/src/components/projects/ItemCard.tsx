@@ -47,14 +47,15 @@ export default function ItemCard({
 
   return (
     <article className="relative flex min-w-0 flex-col rounded-xl border bg-card shadow-sm transition-[border-color,box-shadow] hover:border-foreground/30 hover:shadow-md has-[[data-card-link]:focus-visible]:ring-[3px] has-[[data-card-link]:focus-visible]:ring-ring">
-      <div className="flex items-start gap-3 p-4">
+      {/* Even side padding clears the menu and keeps the mark and title centered. */}
+      <div className="flex items-center justify-center gap-3 px-12 py-4">
         <span
           aria-hidden
           className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background text-lg font-semibold"
         >
           {mark}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <Heading className="font-semibold leading-snug">
             {/* The link covers the whole card; inner controls sit above it. */}
             <Link
@@ -73,7 +74,7 @@ export default function ItemCard({
               variant="ghost"
               size="icon"
               aria-label={`Acciones de ${name}`}
-              className="relative z-10 -mt-1 -mr-1"
+              className="absolute top-2 right-2 z-10"
             >
               <Ellipsis className="size-4" />
             </Button>

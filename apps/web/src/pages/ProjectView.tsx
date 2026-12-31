@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   ArrowLeft,
+  ChevronDown,
   KanbanSquare,
   Table2,
 } from "lucide-react";
@@ -45,6 +46,7 @@ import {
   useUpdateDocument,
   useDeleteDocument,
 } from "@/hooks/use-documents";
+import { cn } from "@/lib/utils";
 import type {
   Project,
   Database as DatabaseType,
@@ -273,6 +275,67 @@ function CreateDatabaseDialog({
   );
 }
 
+function CardSection({
+  title,
+  count,
+  storageKey,
+  children,
+}: {
+  title: string;
+  count: number;
+  /** Remembers in this browser whether the section is hidden. */
+  storageKey: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(() => localStorage.getItem(storageKey) !== "hidden");
+  const contentId = useId();
+
+  const toggle = () => {
+    if (open) localStorage.setItem(storageKey, "hidden");
+    else localStorage.removeItem(storageKey);
+    setOpen(!open);
+  };
+
+  return (
+    <section className="space-y-3">
+      {/* Equal side columns keep the title centered despite the button. */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <span className="h-px bg-border" />
+        <h2 className="text-sm font-medium text-muted-foreground">
+          {title}
+          {!open && ` (${count})`}
+        </h2>
+        <div className="flex items-center gap-2">
+          <span className="h-px flex-1 bg-border" />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`${open ? "Ocultar" : "Mostrar"} ${title.toLowerCase()}`}
+            title={open ? "Ocultar" : "Mostrar"}
+            aria-expanded={open}
+            aria-controls={contentId}
+            onClick={toggle}
+          >
+            <ChevronDown
+              className={cn(
+                "size-4 transition-transform motion-reduce:transition-none",
+                open && "rotate-180"
+              )}
+            />
+          </Button>
+        </div>
+      </div>
+      <div
+        id={contentId}
+        hidden={!open}
+        className="flex flex-wrap gap-4 *:max-w-full *:flex-[1_1_18rem] [&[hidden]]:hidden"
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export default function ProjectView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -380,70 +443,74 @@ export default function ProjectView() {
         </div>
       )}
 
-      {/* Sub-projects */}
-      {hasChildren && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-            Subproyectos
-          </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-            {childItems.map((item) => (
-              <ProjectCard
-                key={item.project.id}
-                item={item}
-                heading="h3"
-                onMove={() =>
-                  setMoveTarget({ kind: "project", id: item.project.id, name: item.project.name, parentId: project.id })
-                }
-                onRename={() => setEditSubTarget(item.project)}
-                onDelete={() => setDeleteSubTarget(item.project)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+      {!isEmpty && (
+        <div className="space-y-6">
+          {/* Databases */}
+          {hasDatabases && (
+            <CardSection
+              key={project.id}
+              title="Bases de datos"
+              count={databases.length}
+              storageKey={`project-section:${project.id}:databases`}
+            >
+              {databases.map((db) => (
+                <DatabaseCard
+                  key={db.id}
+                  database={db}
+                  onMove={() =>
+                    setMoveTarget({ kind: "database", id: db.id, name: db.name, parentId: project.id })
+                  }
+                  onRename={() => setEditDbTarget(db)}
+                  onDelete={() => setDeleteDbTarget(db)}
+                />
+              ))}
+            </CardSection>
+          )}
 
-      {/* Databases */}
-      {hasDatabases && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-            Bases de datos
-          </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-            {databases.map((db) => (
-              <DatabaseCard
-                key={db.id}
-                database={db}
-                onMove={() =>
-                  setMoveTarget({ kind: "database", id: db.id, name: db.name, parentId: project.id })
-                }
-                onRename={() => setEditDbTarget(db)}
-                onDelete={() => setDeleteDbTarget(db)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+          {/* Documents */}
+          {hasDocuments && (
+            <CardSection
+              key={project.id}
+              title="Documentos"
+              count={documents.length}
+              storageKey={`project-section:${project.id}:documents`}
+            >
+              {documents.map((doc) => (
+                <DocumentCard
+                  key={doc.id}
+                  document={doc}
+                  onMove={() =>
+                    setMoveTarget({ kind: "document", id: doc.id, name: doc.title, parentId: project.id })
+                  }
+                  onRename={() => setEditDocTarget(doc)}
+                  onDelete={() => setDeleteDocTarget(doc)}
+                />
+              ))}
+            </CardSection>
+          )}
 
-      {/* Documents */}
-      {hasDocuments && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-            Documentos
-          </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-            {documents.map((doc) => (
-              <DocumentCard
-                key={doc.id}
-                document={doc}
-                onMove={() =>
-                  setMoveTarget({ kind: "document", id: doc.id, name: doc.title, parentId: project.id })
-                }
-                onRename={() => setEditDocTarget(doc)}
-                onDelete={() => setDeleteDocTarget(doc)}
-              />
-            ))}
-          </div>
+          {/* Sub-projects */}
+          {hasChildren && (
+            <CardSection
+              key={project.id}
+              title="Subproyectos"
+              count={childItems.length}
+              storageKey={`project-section:${project.id}:children`}
+            >
+              {childItems.map((item) => (
+                <ProjectCard
+                  key={item.project.id}
+                  item={item}
+                  heading="h3"
+                  onMove={() =>
+                    setMoveTarget({ kind: "project", id: item.project.id, name: item.project.name, parentId: project.id })
+                  }
+                  onRename={() => setEditSubTarget(item.project)}
+                  onDelete={() => setDeleteSubTarget(item.project)}
+                />
+              ))}
+            </CardSection>
+          )}
         </div>
       )}
 

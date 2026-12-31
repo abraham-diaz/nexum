@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Plus, FolderKanban, Loader2 } from "lucide-react";
+import CreateFab from "@/components/CreateFab";
 import MoveDialog from "@/components/projects/MoveDialog";
 import ProjectCard, { type ProjectContent } from "@/components/projects/ProjectCard";
 import { Button } from "@/components/ui/button";
@@ -221,14 +222,8 @@ export default function Projects() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Proyectos</h1>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Nuevo proyecto
-        </Button>
-      </div>
+    <div className="space-y-6 pb-16">
+      <h1 className="text-2xl font-bold tracking-tight">Proyectos</h1>
 
       {projects?.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-6 sm:p-12 text-center">
@@ -345,6 +340,12 @@ export default function Projects() {
           });
         }}
         isPending={deleteMutation.isPending}
+      />
+
+      <CreateFab
+        options={[
+          { label: "Nuevo proyecto", icon: FolderKanban, onSelect: () => setCreateOpen(true) },
+        ]}
       />
     </div>
   );

@@ -11,11 +11,15 @@ export interface CreateFabOption {
   onSelect: () => void;
 }
 
-/** Floating + button that fans its options out over a quarter circle. */
+/**
+ * Floating + button that fans its options out over a quarter circle.
+ * With a single option it runs it directly.
+ */
 const CreateFab = forwardRef<HTMLButtonElement, { options: CreateFabOption[] }>(
   function CreateFab({ options }, ref) {
     const [open, setOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const single = options.length === 1 ? options[0] : null;
     useImperativeHandle(ref, () => triggerRef.current!);
 
     useEffect(() => {
@@ -44,10 +48,11 @@ const CreateFab = forwardRef<HTMLButtonElement, { options: CreateFabOption[] }>(
           <Button
             ref={triggerRef}
             size="icon"
-            aria-label={open ? "Cerrar" : "Crear"}
-            aria-expanded={open}
+            aria-label={single ? single.label : open ? "Cerrar" : "Crear"}
+            title={single?.label}
+            aria-expanded={single ? undefined : open}
             className="relative z-10 size-14 rounded-full shadow-lg"
-            onClick={() => setOpen(!open)}
+            onClick={() => (single ? single.onSelect() : setOpen(!open))}
           >
             <Plus
               className={cn(
@@ -57,7 +62,7 @@ const CreateFab = forwardRef<HTMLButtonElement, { options: CreateFabOption[] }>(
             />
           </Button>
 
-          {options.map(({ label, icon: Icon, onSelect }, index) => {
+          {!single && options.map(({ label, icon: Icon, onSelect }, index) => {
             const angle = (index / Math.max(options.length - 1, 1)) * (Math.PI / 2);
             const x = Math.round(-RADIUS * Math.sin(angle));
             const y = Math.round(-RADIUS * Math.cos(angle));

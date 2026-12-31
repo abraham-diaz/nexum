@@ -18,7 +18,7 @@ interface OptionSelectItem {
   color?: string;
 }
 
-function OptionBadge({ label, color = "#8590a2" }: { label: string; color?: string }) {
+export function OptionBadge({ label, color = "#8590a2" }: { label: string; color?: string }) {
   return (
     <span
       className="max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-medium"

@@ -1,10 +1,9 @@
 import { prisma } from '@nexum/shared';
+import { withPreview } from './database-preview.service.js';
 import { indexProject, removeFromIndex } from './orama-index.service.js';
 
 // Projects can be nested at most 3 levels deep: root (0) -> child (1) -> grandchild (2).
 const MAX_PROJECT_DEPTH = 2;
-
-const DATABASE_PREVIEW_ROWS = 4;
 
 async function getDepth(projectId: string): Promise<number> {
   let depth = 0;
@@ -53,8 +52,8 @@ export function findAll(parentId?: string | null) {
   });
 }
 
-export function findById(id: string) {
-  return prisma.project.findUnique({
+export async function findById(id: string) {
+  const project = await prisma.project.findUnique({
     where: { id },
     include: {
       children: {
@@ -66,28 +65,14 @@ export function findById(id: string) {
       },
       databases: {
         orderBy: { createdAt: 'desc' },
-        include: {
-          _count: { select: { rows: true } },
-          // Preview: the first rows, each with only its title (first text property).
-          rows: {
-            orderBy: { order: 'asc' },
-            take: DATABASE_PREVIEW_ROWS,
-            select: {
-              id: true,
-              cells: {
-                where: { property: { type: 'TEXT' } },
-                orderBy: { property: { order: 'asc' } },
-                take: 1,
-                select: { value: true },
-              },
-            },
-          },
-        },
+        include: { _count: { select: { rows: true } } },
       },
       documents: { orderBy: { createdAt: 'desc' } },
       parent: { select: { id: true, name: true, parentId: true } },
     },
   });
+  if (!project) return null;
+  return { ...project, databases: await Promise.all(project.databases.map(withPreview)) };
 }
 
 export async function create(name: string, parentId?: string) {

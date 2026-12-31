@@ -127,9 +127,15 @@ export interface Database {
   updatedAt: string;
 }
 
-/** A database as its project shows it: the first rows, each with only its title cell. */
+/**
+ * A database as its project shows it, with only text, select and multi-select properties.
+ * Tables bring their first rows; boards, their unfinished ones sorted by status.
+ */
 export interface ProjectDatabase extends Database {
-  rows: { id: string; cells: { value: unknown }[] }[];
+  properties: Property[];
+  rows: { id: string; cells: { propertyId: string; value: unknown }[] }[];
+  /** Null when the database has no status to tell finished rows by. */
+  unfinishedCount: number | null;
   _count: { rows: number };
 }
 

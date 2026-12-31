@@ -82,6 +82,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     /* Dark theme */
     --background: oklch(0.178 0 0);
     --foreground: oklch(0.919 0 0);
@@ -128,7 +129,6 @@
 /* iOS zooms the page when focusing a field under 16px */
 @media (pointer: coarse) {
   input:not(.text-2xl),
-  select,
   textarea {
     font-size: 16px;
   }
@@ -136,6 +136,7 @@
 
 /* Document light theme override */
 .document-light {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #1a1a1a;
   --card: #ffffff;

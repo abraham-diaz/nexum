@@ -41,6 +41,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -62,6 +69,7 @@ import {
   type SelectOption,
 } from "@/lib/select-options";
 import { LabelPicker } from "@/components/database/LabelPicker";
+import { OptionSelect } from "@/components/database/OptionSelect";
 import {
   useDatabase,
   useRows,
@@ -78,6 +86,9 @@ import KanbanBoard from "@/components/database/KanbanBoard";
 import { useRecentItems } from "@/hooks/use-recent";
 import type { Property, Row } from "@/lib/api";
 
+const CELL_SELECT =
+  "border-none bg-transparent px-1 shadow-none dark:bg-transparent pointer-coarse:min-h-10";
+
 const SelectCell = memo(function SelectCell({
   value,
   options,
@@ -88,31 +99,16 @@ const SelectCell = memo(function SelectCell({
   onSave: (value: string | null) => void;
 }) {
   const current = String(value ?? "");
-  const match = options.find((o) => o.value === current);
-  const color = match?.color ?? "#8590a2";
 
   return (
-    <div className="min-h-8 px-1 py-1 flex flex-col gap-1">
-      <select
-        className="h-7 w-full rounded border-none bg-background text-foreground text-sm focus:ring-1 focus:ring-ring outline-none px-1"
+    <div className="px-1 py-1">
+      <OptionSelect
+        label="Elegir opción"
+        className={CELL_SELECT}
         value={current}
-        onChange={(e) => onSave(e.target.value || null)}
-      >
-        <option value="">—</option>
-        {options.map((opt) => (
-          <option key={opt.id} value={opt.value}>
-            {opt.value}
-          </option>
-        ))}
-      </select>
-      {current && (
-        <span
-          className="inline-flex items-center self-start rounded-full px-2 py-0.5 text-[11px] font-medium"
-          style={{ backgroundColor: color, color: getContrastText(color) }}
-        >
-          {current}
-        </span>
-      )}
+        items={options.map((o) => ({ ...o, label: o.value }))}
+        onSave={onSave}
+      />
     </div>
   );
 });
@@ -262,31 +258,20 @@ const RelationCell = memo(function RelationCell({
   };
 
   const current = value ? String(value) : "";
-  const selectedRow = relatedRows?.find((r) => r.id === current);
   const sortedRows = useMemo(
     () => [...(relatedRows ?? [])].sort((a, b) => a.order - b.order),
     [relatedRows]
   );
 
   return (
-    <div className="min-h-8 px-1 py-1 flex flex-col gap-1">
-      <select
-        className="h-7 w-full rounded border-none bg-background text-foreground text-sm focus:ring-1 focus:ring-ring outline-none px-1"
-        value={current}
-        onChange={(e) => onSave(e.target.value || null)}
-      >
-        <option value="">—</option>
-        {sortedRows.map((row) => (
-          <option key={row.id} value={row.id}>
-            {getRowLabel(row)}
-          </option>
-        ))}
-      </select>
-      {selectedRow && (
-        <span className="inline-flex items-center self-start rounded-full px-2 py-0.5 text-[11px] font-medium bg-violet-500/15 text-violet-400">
-          {getRowLabel(selectedRow)}
-        </span>
-      )}
+    <div className="px-1 py-1">
+      <OptionSelect
+        label="Elegir fila relacionada"
+        className={CELL_SELECT}
+        value={sortedRows.some((r) => r.id === current) ? current : ""}
+        items={sortedRows.map((row) => ({ value: row.id, label: getRowLabel(row), color: "#6e5dc6" }))}
+        onSave={onSave}
+      />
     </div>
   );
 });
@@ -1056,35 +1041,39 @@ export default function DatabaseView() {
                 onChange={(e) => setColName(e.target.value)}
                 autoFocus
               />
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-background text-foreground px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              <Select
                 value={colType}
-                onChange={(e) => {
-                  setColType(e.target.value as Property["type"]);
+                onValueChange={(value) => {
+                  setColType(value as Property["type"]);
                   setColRelationDatabaseId("");
                 }}
               >
-                {PROPERTY_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {PROPERTY_TYPE_LABELS[t] ?? t}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger aria-label="Tipo de columna" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PROPERTY_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {PROPERTY_TYPE_LABELS[t] ?? t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {colType === "RELATION" && (
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-background text-foreground px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  value={colRelationDatabaseId}
-                  onChange={(e) => setColRelationDatabaseId(e.target.value)}
-                >
-                  <option value="">Selecciona una base de datos…</option>
-                  {(allDatabases ?? [])
-                    .filter((db) => db.id !== id)
-                    .map((db) => (
-                      <option key={db.id} value={db.id}>
-                        {db.name}
-                      </option>
-                    ))}
-                </select>
+                <Select value={colRelationDatabaseId} onValueChange={setColRelationDatabaseId}>
+                  <SelectTrigger aria-label="Base de datos relacionada" className="w-full">
+                    <SelectValue placeholder="Selecciona una base de datos…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(allDatabases ?? [])
+                      .filter((db) => db.id !== id)
+                      .map((db) => (
+                        <SelectItem key={db.id} value={db.id}>
+                          {db.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
               )}
             </div>
             <DialogFooter className="mt-4">

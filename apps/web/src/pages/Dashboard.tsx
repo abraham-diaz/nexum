@@ -29,6 +29,13 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useProjects, useCreateProject } from "@/hooks/use-projects";
 import { useDatabases, useCreateDatabase } from "@/hooks/use-databases";
 import { useDocuments, useCreateDocument } from "@/hooks/use-documents";
@@ -390,16 +397,20 @@ export default function Dashboard() {
             className="space-y-3"
           >
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Tipo</label>
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              <label htmlFor="quick-type" className="text-xs text-muted-foreground">Tipo</label>
+              <Select
                 value={quickType}
-                onChange={(e) => setQuickType(e.target.value as QuickCreateType)}
+                onValueChange={(value) => setQuickType(value as QuickCreateType)}
               >
-                <option value="project">Proyecto</option>
-                <option value="database">Base de datos</option>
-                <option value="document">Documento</option>
-              </select>
+                <SelectTrigger id="quick-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="project">Proyecto</SelectItem>
+                  <SelectItem value="database">Base de datos</SelectItem>
+                  <SelectItem value="document">Documento</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1">
@@ -420,18 +431,19 @@ export default function Dashboard() {
 
             {quickType !== "project" && (
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Proyecto destino</label>
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  value={quickProjectId}
-                  onChange={(e) => setQuickProjectId(e.target.value)}
-                >
-                  {safeProjects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
+                <label htmlFor="quick-project" className="text-xs text-muted-foreground">Proyecto destino</label>
+                <Select value={quickProjectId} onValueChange={setQuickProjectId}>
+                  <SelectTrigger id="quick-project" className="w-full">
+                    <SelectValue placeholder="Selecciona un proyecto" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {safeProjects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        {project.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {safeProjects.length === 0 && (
                   <p className="text-xs text-destructive">
                     Crea primero un proyecto para poder crear documentos o bases de

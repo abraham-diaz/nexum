@@ -49,6 +49,7 @@ import {
 } from "@/lib/select-options";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { LabelPicker } from "@/components/database/LabelPicker";
+import { OptionSelect } from "@/components/database/OptionSelect";
 
 function EditableTitle({
   value,
@@ -372,35 +373,17 @@ function DetailSelectField({
   options: SelectOption[];
   onSave: (value: string) => void;
 }) {
-  const match = options.find((o) => o.value === value);
   return (
     <div className="space-y-1.5">
       <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
         {label}
       </label>
-      <select
-        className="flex h-9 w-full rounded-md border border-input bg-background text-foreground px-3 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+      <OptionSelect
+        label={label}
         value={value}
-        onChange={(e) => onSave(e.target.value)}
-      >
-        <option value="">--</option>
-        {options.map((opt) => (
-          <option key={opt.id} value={opt.value}>
-            {opt.value}
-          </option>
-        ))}
-      </select>
-      {value && (
-        <span
-          className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
-          style={{
-            backgroundColor: match?.color ?? "#8590a2",
-            color: getContrastText(match?.color ?? "#8590a2"),
-          }}
-        >
-          {value}
-        </span>
-      )}
+        items={options.map((o) => ({ ...o, label: o.value }))}
+        onSave={(next) => onSave(next ?? "")}
+      />
     </div>
   );
 }

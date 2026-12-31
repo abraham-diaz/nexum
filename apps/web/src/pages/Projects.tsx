@@ -1,15 +1,8 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Plus, Pencil, Trash2, FolderInput, FolderKanban, Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Plus, FolderKanban, Loader2 } from "lucide-react";
 import MoveDialog from "@/components/projects/MoveDialog";
+import ProjectCard, { type ProjectContent } from "@/components/projects/ProjectCard";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardAction,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +13,15 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useDatabases } from "@/hooks/use-databases";
+import { useDocuments } from "@/hooks/use-documents";
 import {
   useProjects,
   useCreateProject,
@@ -125,8 +127,20 @@ function DeleteProjectDialog({
   );
 }
 
+type SortOrder = "recent" | "name";
+
+// Filtering a handful of projects is slower than looking at them.
+const TOOLS_THRESHOLD = 6;
+
+const byNewest = (a: ProjectContent, b: ProjectContent) => b.updatedAt.localeCompare(a.updatedAt);
+
+const newest = (own: string, contents: ProjectContent[] = []) =>
+  contents.reduce((latest, { updatedAt }) => (updatedAt > latest ? updatedAt : latest), own);
+
+const normalize = (text: string) =>
+  text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 export default function Projects() {
-  const navigate = useNavigate();
   const { data: projects, isLoading, error } = useProjects();
 
   const createMutation = useCreateProject();
@@ -137,6 +151,56 @@ export default function Projects() {
   const [editTarget, setEditTarget] = useState<Project | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [moveTarget, setMoveTarget] = useState<Project | null>(null);
+
+  const { data: databases } = useDatabases();
+  const { data: documents } = useDocuments();
+  const contentsLoaded = !!databases && !!documents;
+
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState<SortOrder>("recent");
+  const showTools = (projects?.length ?? 0) >= TOOLS_THRESHOLD;
+
+  const projectItems = useMemo(() => {
+    const byProject = new Map<string, ProjectContent[]>();
+    const add = (projectId: string, content: ProjectContent) => {
+      const list = byProject.get(projectId);
+      if (list) list.push(content);
+      else byProject.set(projectId, [content]);
+    };
+    for (const { id, name, updatedAt, projectId } of databases ?? []) {
+      add(projectId, { id, type: "database", name, updatedAt });
+    }
+    for (const { id, title, updatedAt, projectId } of documents ?? []) {
+      add(projectId, { id, type: "document", name: title, updatedAt });
+    }
+
+    return (projects ?? []).map((project) => {
+      // Editing something inside a project does not touch the project's own date.
+      const subprojects = (project.children ?? []).map(({ id, name, updatedAt }) => ({
+        id,
+        type: "project" as const,
+        name,
+        updatedAt: newest(updatedAt, byProject.get(id)),
+      }));
+      const items = byProject.get(project.id) ?? [];
+      return {
+        project,
+        contents: [...subprojects.sort(byNewest), ...items.sort(byNewest)],
+        updatedAt: newest(project.updatedAt, [...subprojects, ...items]),
+      };
+    });
+  }, [projects, databases, documents]);
+
+  const visibleProjects = useMemo(() => {
+    const query = showTools ? normalize(filter.trim()) : "";
+    return projectItems
+      .filter(({ project }) => normalize(project.name).includes(query))
+      .sort((a, b) =>
+        sort === "name"
+          ? a.project.name.localeCompare(b.project.name, "es")
+          : b.updatedAt.localeCompare(a.updatedAt)
+      );
+  }, [projectItems, filter, sort, showTools]);
 
   if (isLoading) {
     return (
@@ -179,68 +243,49 @@ export default function Projects() {
           </Button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-          {projects?.map((project) => (
-            <Card
-              key={project.id}
-              className="group cursor-pointer transition-colors hover:border-foreground/20"
-              onClick={() => navigate(`/projects/${project.id}`)}
-            >
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                  {project.name}
-                </CardTitle>
-                <CardDescription>
-                  {(project._count?.children ?? 0) > 0 && (
-                    <>
-                      {project._count?.children}{" "}
-                      {project._count?.children === 1 ? "subproyecto" : "subproyectos"} &middot;{" "}
-                    </>
-                  )}
-                  {project._count?.databases ?? 0}{" "}
-                  {(project._count?.databases ?? 0) === 1 ? "base de datos" : "bases de datos"} &middot; Actualizado{" "}
-                  {new Date(project.updatedAt).toLocaleDateString("es", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </CardDescription>
-                <CardAction>
-                  <div
-                    className="flex gap-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Mover proyecto"
-                      onClick={() => setMoveTarget(project)}
-                    >
-                      <FolderInput className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Renombrar proyecto"
-                      onClick={() => setEditTarget(project)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Eliminar proyecto"
-                      onClick={() => setDeleteTarget(project)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardAction>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
+        <>
+          {showTools && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                type="search"
+                aria-label="Filtrar proyectos"
+                placeholder="Filtrar por nombre"
+                className="sm:max-w-xs"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+              <Select value={sort} onValueChange={(value) => setSort(value as SortOrder)}>
+                <SelectTrigger aria-label="Ordenar proyectos" className="w-full sm:w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recent">Más recientes</SelectItem>
+                  <SelectItem value="name">Por nombre</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {visibleProjects.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Ningún proyecto se llama así. Prueba con otro nombre.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+              {visibleProjects.map(({ project, contents, updatedAt }) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  contents={contentsLoaded ? contents : undefined}
+                  updatedAt={updatedAt}
+                  onMove={() => setMoveTarget(project)}
+                  onRename={() => setEditTarget(project)}
+                  onDelete={() => setDeleteTarget(project)}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <ProjectFormDialog

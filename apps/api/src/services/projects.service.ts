@@ -45,6 +45,7 @@ export function findAll(parentId?: string | null) {
     where: { parentId: parentId ?? null },
     orderBy: { updatedAt: 'desc' },
     include: {
+      children: { select: { id: true, name: true, updatedAt: true } },
       _count: { select: { databases: true, children: true, documents: true } },
     },
   });

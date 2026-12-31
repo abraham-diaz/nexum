@@ -107,9 +107,11 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
   _count?: { databases: number; children: number; documents: number };
+  /** Sent by the project list, not by create or update. */
+  children?: { id: string; name: string; updatedAt: string }[];
 }
 
-export interface ProjectDetail extends Omit<Project, "_count"> {
+export interface ProjectDetail extends Omit<Project, "_count" | "children"> {
   children: Project[];
   databases: Database[];
   documents: Document[];

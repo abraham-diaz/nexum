@@ -709,7 +709,9 @@ export default function DatabaseView() {
           groupByProperty={groupByProperty}
           properties={properties}
           rows={sortedRows}
-          onCreateRow={(cells) => createRow.mutate(cells)}
+          onCreateRow={(cells, onCreated) =>
+            createRow.mutate(cells, { onSuccess: (row) => onCreated(row.id) })
+          }
           onUpdateCell={(rowId, propertyId, value) =>
             upsertCell.mutate({ rowId, propertyId, value })
           }

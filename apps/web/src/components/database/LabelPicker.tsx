@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,9 +22,19 @@ export function LabelPicker({
   const [name, setName] = useState("");
   const [color, setColor] = useState(() => nextLabelColor(options.length));
 
+  // A new label lands at the end of the list: bring it into view, already checked.
+  const listRef = useRef<HTMLDivElement>(null);
+  const justCreated = useRef(false);
+  useEffect(() => {
+    if (!justCreated.current) return;
+    justCreated.current = false;
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [options.length]);
+
   const submit = () => {
     const trimmed = name.trim();
     if (!trimmed || options.some((o) => o.value === trimmed)) return;
+    justCreated.current = true;
     onCreate(trimmed, color);
     setName("");
     setColor(nextLabelColor(options.length + 1));
@@ -33,7 +43,7 @@ export function LabelPicker({
   return (
     <div className="w-64 space-y-2">
       {options.length > 0 && (
-        <div className="space-y-0.5 max-h-48 overflow-y-auto">
+        <div ref={listRef} className="space-y-0.5 max-h-48 overflow-y-auto">
           {options.map((opt) => {
             const isSelected = selected.includes(opt.value);
             return (

@@ -69,7 +69,7 @@ export default function SearchDialog({ open, onClose }: SearchDialogProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh]">
+    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-[20vh]">
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
 
@@ -86,7 +86,7 @@ export default function SearchDialog({ open, onClose }: SearchDialogProps) {
           )}
           <input
             ref={inputRef}
-            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
             placeholder={
               assistantMode
                 ? "Pregunta al asistente..."
@@ -117,7 +117,7 @@ export default function SearchDialog({ open, onClose }: SearchDialogProps) {
         </div>
 
         {/* Results */}
-        <div className="max-h-80 overflow-y-auto p-2">
+        <div className="max-h-[min(20rem,60dvh)] overflow-y-auto p-2">
           {assistantMode ? (
             // --- Assistant mode ---
             query.length === 0 && !assistant.data ? (

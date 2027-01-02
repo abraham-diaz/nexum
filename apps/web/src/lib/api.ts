@@ -107,11 +107,13 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
   _count?: { databases: number; children: number; documents: number };
+  /** Sent when projects are listed, not by create or update. */
+  children?: { id: string; name: string; updatedAt: string }[];
 }
 
-export interface ProjectDetail extends Omit<Project, "_count"> {
+export interface ProjectDetail extends Omit<Project, "_count" | "children"> {
   children: Project[];
-  databases: Database[];
+  databases: ProjectDatabase[];
   documents: Document[];
   parent: { id: string; name: string; parentId: string | null } | null;
 }
@@ -123,6 +125,18 @@ export interface Database {
   projectId: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * A database as its project shows it, with only text, select and multi-select properties.
+ * Tables bring their first rows; boards, their unfinished ones sorted by status.
+ */
+export interface ProjectDatabase extends Database {
+  properties: Property[];
+  rows: { id: string; cells: { propertyId: string; value: unknown }[] }[];
+  /** Null when the database has no status to tell finished rows by. */
+  unfinishedCount: number | null;
+  _count: { rows: number };
 }
 
 export interface DatabaseTemplate {
@@ -255,6 +269,13 @@ export function updateDatabase(id: string, name: string) {
   });
 }
 
+export function moveDatabase(id: string, projectId: string) {
+  return request<Database>(`/databases/${id}/move`, {
+    method: "PATCH",
+    body: JSON.stringify({ projectId }),
+  });
+}
+
 export function deleteDatabase(id: string) {
   return request<void>(`/databases/${id}`, { method: "DELETE" });
 }
@@ -353,6 +374,13 @@ export function updateDocument(
   return request<Document>(`/documents/${id}`, {
     method: "PATCH",
     body: JSON.stringify(data),
+  });
+}
+
+export function moveDocument(id: string, projectId: string) {
+  return request<Document>(`/documents/${id}/move`, {
+    method: "PATCH",
+    body: JSON.stringify({ projectId }),
   });
 }
 

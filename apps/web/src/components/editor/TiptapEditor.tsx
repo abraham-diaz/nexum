@@ -150,7 +150,7 @@ const TiptapEditor = forwardRef<TiptapEditorHandle, TiptapEditorProps>(function 
   return (
     <div className="rounded-lg border bg-background">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1">
+      <div className="flex items-center gap-0.5 border-b bg-background px-2 py-1 max-md:sticky max-md:top-0 max-md:z-10 max-md:overflow-x-auto max-md:rounded-t-lg md:flex-wrap [&>*]:shrink-0">
         {/* Text formatting */}
         <Toggle
           size="sm"

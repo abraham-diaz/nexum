@@ -1,15 +1,9 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Plus, Pencil, Trash2, FolderInput, FolderKanban, Loader2 } from "lucide-react";
-import MoveProjectDialog from "@/components/projects/MoveProjectDialog";
+import { useMemo, useState } from "react";
+import { Plus, FolderKanban, Loader2 } from "lucide-react";
+import CreateFab from "@/components/CreateFab";
+import MoveDialog from "@/components/projects/MoveDialog";
+import ProjectCard from "@/components/projects/ProjectCard";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardAction,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +14,14 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useProjectContents } from "@/hooks/use-project-contents";
 import {
   useProjects,
   useCreateProject,
@@ -125,8 +127,15 @@ function DeleteProjectDialog({
   );
 }
 
+type SortOrder = "recent" | "name";
+
+// Filtering a handful of projects is slower than looking at them.
+const TOOLS_THRESHOLD = 6;
+
+const normalize = (text: string) =>
+  text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 export default function Projects() {
-  const navigate = useNavigate();
   const { data: projects, isLoading, error } = useProjects();
 
   const createMutation = useCreateProject();
@@ -137,6 +146,23 @@ export default function Projects() {
   const [editTarget, setEditTarget] = useState<Project | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [moveTarget, setMoveTarget] = useState<Project | null>(null);
+
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState<SortOrder>("recent");
+  const showTools = (projects?.length ?? 0) >= TOOLS_THRESHOLD;
+
+  const projectItems = useProjectContents(projects);
+
+  const visibleProjects = useMemo(() => {
+    const query = showTools ? normalize(filter.trim()) : "";
+    return projectItems
+      .filter(({ project }) => normalize(project.name).includes(query))
+      .sort((a, b) =>
+        sort === "name"
+          ? a.project.name.localeCompare(b.project.name, "es")
+          : b.updatedAt.localeCompare(a.updatedAt)
+      );
+  }, [projectItems, filter, sort, showTools]);
 
   if (isLoading) {
     return (
@@ -157,17 +183,11 @@ export default function Projects() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Proyectos</h1>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Nuevo proyecto
-        </Button>
-      </div>
+    <div className="space-y-6 pb-16">
+      <h1 className="text-2xl font-bold tracking-tight">Proyectos</h1>
 
       {projects?.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-6 sm:p-12 text-center">
           <FolderKanban className="h-12 w-12 text-muted-foreground mb-4" />
           <h2 className="text-lg font-semibold">Sin proyectos aún</h2>
           <p className="text-sm text-muted-foreground mt-1 mb-4">
@@ -179,65 +199,47 @@ export default function Projects() {
           </Button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects?.map((project) => (
-            <Card
-              key={project.id}
-              className="group cursor-pointer transition-colors hover:border-foreground/20"
-              onClick={() => navigate(`/projects/${project.id}`)}
-            >
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                  {project.name}
-                </CardTitle>
-                <CardDescription>
-                  {(project._count?.children ?? 0) > 0 && (
-                    <>
-                      {project._count?.children}{" "}
-                      {project._count?.children === 1 ? "subproyecto" : "subproyectos"} &middot;{" "}
-                    </>
-                  )}
-                  {project._count?.databases ?? 0}{" "}
-                  {(project._count?.databases ?? 0) === 1 ? "base de datos" : "bases de datos"} &middot; Actualizado{" "}
-                  {new Date(project.updatedAt).toLocaleDateString("es", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </CardDescription>
-                <CardAction>
-                  <div
-                    className="flex gap-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setMoveTarget(project)}
-                    >
-                      <FolderInput className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setEditTarget(project)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setDeleteTarget(project)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardAction>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
+        <>
+          {showTools && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                type="search"
+                aria-label="Filtrar proyectos"
+                placeholder="Filtrar por nombre"
+                className="sm:max-w-xs"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+              <Select value={sort} onValueChange={(value) => setSort(value as SortOrder)}>
+                <SelectTrigger aria-label="Ordenar proyectos" className="w-full sm:w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recent">Más recientes</SelectItem>
+                  <SelectItem value="name">Por nombre</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {visibleProjects.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Ningún proyecto se llama así. Prueba con otro nombre.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+              {visibleProjects.map((item) => (
+                <ProjectCard
+                  key={item.project.id}
+                  item={item}
+                  onMove={() => setMoveTarget(item.project)}
+                  onRename={() => setEditTarget(item.project)}
+                  onDelete={() => setDeleteTarget(item.project)}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <ProjectFormDialog
@@ -276,12 +278,12 @@ export default function Projects() {
         isPending={updateMutation.isPending}
       />
 
-      <MoveProjectDialog
+      <MoveDialog
         open={!!moveTarget}
         onOpenChange={(open) => {
           if (!open) setMoveTarget(null);
         }}
-        project={moveTarget}
+        item={moveTarget && { kind: "project", ...moveTarget }}
       />
 
       <DeleteProjectDialog
@@ -297,6 +299,12 @@ export default function Projects() {
           });
         }}
         isPending={deleteMutation.isPending}
+      />
+
+      <CreateFab
+        options={[
+          { label: "Nuevo proyecto", icon: FolderKanban, onSelect: () => setCreateOpen(true) },
+        ]}
       />
     </div>
   );

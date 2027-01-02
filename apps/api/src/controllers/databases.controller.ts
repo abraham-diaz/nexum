@@ -26,6 +26,18 @@ export const update: RequestHandler = async (req, res) => {
   res.json(db);
 };
 
+export const move: RequestHandler = async (req, res) => {
+  const { projectId } = req.body;
+  if (typeof projectId !== 'string' || !projectId) {
+    return res.status(400).json({ error: 'Elige un proyecto de destino.' });
+  }
+  try {
+    res.json(await databasesService.move(req.params.id, projectId));
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'No se pudo mover.' });
+  }
+};
+
 export const remove: RequestHandler = async (req, res) => {
   await databasesService.remove(req.params.id);
   res.status(204).end();

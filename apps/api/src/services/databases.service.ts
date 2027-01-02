@@ -89,6 +89,23 @@ export async function update(id: string, name: string) {
   return db;
 }
 
+export async function move(id: string, projectId: string) {
+  const [item, target] = await Promise.all([
+    prisma.database.findUnique({ where: { id }, select: { id: true } }),
+    prisma.project.findUnique({ where: { id: projectId }, select: { id: true } }),
+  ]);
+  if (!item) throw new Error('La base de datos no existe.');
+  if (!target) throw new Error('El proyecto destino no existe.');
+
+  const db = await prisma.database.update({
+    where: { id },
+    data: { projectId },
+    include: { properties: { select: { name: true } } },
+  });
+  indexDatabase(db.id, db.name, db.projectId, db.properties.map((p) => p.name)).catch(() => {});
+  return db;
+}
+
 export async function remove(id: string) {
   const db = await prisma.database.delete({ where: { id } });
   removeFromIndex(id).catch(() => {});

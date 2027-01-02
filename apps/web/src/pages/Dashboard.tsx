@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Clock3,
   Layers3,
-  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,19 +18,10 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogClose,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { useProjects, useCreateProject } from "@/hooks/use-projects";
-import { useDatabases, useCreateDatabase } from "@/hooks/use-databases";
-import { useDocuments, useCreateDocument } from "@/hooks/use-documents";
+import QuickCreate from "@/components/QuickCreate";
+import { useProjects } from "@/hooks/use-projects";
+import { useDatabases } from "@/hooks/use-databases";
+import { useDocuments } from "@/hooks/use-documents";
 import * as api from "@/lib/api";
 
 type ActivityItem = {
@@ -43,34 +33,17 @@ type ActivityItem = {
   projectName?: string;
 };
 
-type QuickCreateType = "project" | "database" | "document";
-
 export default function Dashboard() {
   const navigate = useNavigate();
   const { data: projects, isLoading: loadingProjects } = useProjects();
   const { data: databases, isLoading: loadingDatabases } = useDatabases();
   const { data: documents, isLoading: loadingDocuments } = useDocuments();
 
-  const createProjectMutation = useCreateProject();
-  const createDatabaseMutation = useCreateDatabase();
-  const createDocumentMutation = useCreateDocument();
-
-  const [quickOpen, setQuickOpen] = useState(false);
-  const [quickType, setQuickType] = useState<QuickCreateType>("project");
-  const [quickName, setQuickName] = useState("");
-  const [quickProjectId, setQuickProjectId] = useState("");
-
   const isLoading = loadingProjects || loadingDatabases || loadingDocuments;
 
   const safeProjects = projects ?? [];
   const safeDatabases = databases ?? [];
   const safeDocuments = documents ?? [];
-
-  useEffect(() => {
-    if (!quickProjectId && safeProjects.length > 0) {
-      setQuickProjectId(safeProjects[0].id);
-    }
-  }, [quickProjectId, safeProjects]);
 
   const projectNameById = useMemo(
     () => new Map(safeProjects.map((project) => [project.id, project.name])),
@@ -154,60 +127,6 @@ export default function Dashboard() {
     document: "Documento",
   };
 
-  const resetQuickForm = () => {
-    setQuickName("");
-    setQuickType("project");
-    setQuickOpen(false);
-  };
-
-  const quickPending =
-    createProjectMutation.isPending ||
-    createDatabaseMutation.isPending ||
-    createDocumentMutation.isPending;
-
-  const onQuickSubmit = () => {
-    const name = quickName.trim();
-    if (!name) return;
-
-    if (quickType === "project") {
-      createProjectMutation.mutate(
-        { name },
-        {
-          onSuccess: (project) => {
-            resetQuickForm();
-            navigate(`/projects/${project.id}`);
-          },
-        }
-      );
-      return;
-    }
-
-    if (!quickProjectId) return;
-
-    if (quickType === "database") {
-      createDatabaseMutation.mutate(
-        { name, projectId: quickProjectId },
-        {
-          onSuccess: (database) => {
-            resetQuickForm();
-            navigate(`/databases/${database.id}`);
-          },
-        }
-      );
-      return;
-    }
-
-    createDocumentMutation.mutate(
-      { title: name, projectId: quickProjectId },
-      {
-        onSuccess: (document) => {
-          resetQuickForm();
-          navigate(`/documents/${document.id}`);
-        },
-      }
-    );
-  };
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -217,7 +136,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Inicio</h1>
@@ -226,10 +145,6 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={() => setQuickOpen(true)}>
-            <Plus className="mr-1 h-4 w-4" />
-            Nota rápida
-          </Button>
           <Button variant="outline" onClick={() => navigate("/projects")}>
             Abrir Proyectos
             <ArrowRight className="ml-1 h-4 w-4" />
@@ -237,30 +152,30 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <Card>
-          <CardHeader>
-            <CardDescription>Proyectos totales</CardDescription>
-            <CardTitle className="text-3xl flex items-center gap-3">
-              <FolderKanban className="h-6 w-6 text-muted-foreground" />
+          <CardHeader className="flex-1 content-between">
+            <CardDescription className="max-sm:text-xs">Proyectos totales</CardDescription>
+            <CardTitle className="text-2xl sm:text-3xl flex items-center gap-3">
+              <FolderKanban className="h-6 w-6 text-muted-foreground max-sm:hidden" />
               {safeProjects.length}
             </CardTitle>
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader>
-            <CardDescription>Bases de datos</CardDescription>
-            <CardTitle className="text-3xl flex items-center gap-3">
-              <Database className="h-6 w-6 text-muted-foreground" />
+          <CardHeader className="flex-1 content-between">
+            <CardDescription className="max-sm:text-xs">Bases de datos</CardDescription>
+            <CardTitle className="text-2xl sm:text-3xl flex items-center gap-3">
+              <Database className="h-6 w-6 text-muted-foreground max-sm:hidden" />
               {safeDatabases.length}
             </CardTitle>
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader>
-            <CardDescription>Documentos</CardDescription>
-            <CardTitle className="text-3xl flex items-center gap-3">
-              <FileText className="h-6 w-6 text-muted-foreground" />
+          <CardHeader className="flex-1 content-between">
+            <CardDescription className="max-sm:text-xs">Documentos</CardDescription>
+            <CardTitle className="text-2xl sm:text-3xl flex items-center gap-3">
+              <FileText className="h-6 w-6 text-muted-foreground max-sm:hidden" />
               {safeDocuments.length}
             </CardTitle>
           </CardHeader>
@@ -322,7 +237,7 @@ export default function Dashboard() {
         </div>
 
         {recentProjects.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-6 sm:p-12 text-center">
             <FolderKanban className="h-12 w-12 text-muted-foreground mb-4" />
             <h2 className="text-lg font-semibold">Sin proyectos aun</h2>
             <p className="text-sm text-muted-foreground mt-1 mb-4">
@@ -366,103 +281,7 @@ export default function Dashboard() {
         )}
       </div>
 
-      <Dialog
-        open={quickOpen}
-        onOpenChange={(open) => {
-          setQuickOpen(open);
-          if (!open) {
-            setQuickName("");
-          }
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Nota rápida</DialogTitle>
-            <DialogDescription>
-              Crea un elemento en segundos y entra directo a editarlo.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onQuickSubmit();
-            }}
-            className="space-y-3"
-          >
-            <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Tipo</label>
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                value={quickType}
-                onChange={(e) => setQuickType(e.target.value as QuickCreateType)}
-              >
-                <option value="project">Proyecto</option>
-                <option value="database">Base de datos</option>
-                <option value="document">Documento</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Nombre</label>
-              <Input
-                value={quickName}
-                onChange={(e) => setQuickName(e.target.value)}
-                placeholder={
-                  quickType === "project"
-                    ? "Nombre del proyecto"
-                    : quickType === "database"
-                      ? "Nombre de la base de datos"
-                      : "Titulo del documento"
-                }
-                autoFocus
-              />
-            </div>
-
-            {quickType !== "project" && (
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Proyecto destino</label>
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  value={quickProjectId}
-                  onChange={(e) => setQuickProjectId(e.target.value)}
-                >
-                  {safeProjects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-                {safeProjects.length === 0 && (
-                  <p className="text-xs text-destructive">
-                    Crea primero un proyecto para poder crear documentos o bases de
-                    datos.
-                  </p>
-                )}
-              </div>
-            )}
-
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline" disabled={quickPending}>
-                  Cancelar
-                </Button>
-              </DialogClose>
-              <Button
-                type="submit"
-                disabled={
-                  !quickName.trim() ||
-                  quickPending ||
-                  ((quickType === "database" || quickType === "document") &&
-                    !quickProjectId)
-                }
-              >
-                {quickPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Crear y abrir
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <QuickCreate projects={safeProjects} />
     </div>
   );
 }

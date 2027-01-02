@@ -1,27 +1,23 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Plus,
-  Pencil,
-  Trash2,
   Database,
   FolderKanban,
   FolderInput,
   FileText,
   Loader2,
   ArrowLeft,
+  ChevronDown,
   KanbanSquare,
   Table2,
 } from "lucide-react";
-import MoveProjectDialog from "@/components/projects/MoveProjectDialog";
+import MoveDialog, { type MovableItem } from "@/components/projects/MoveDialog";
+import ProjectCard from "@/components/projects/ProjectCard";
+import DatabaseCard from "@/components/projects/DatabaseCard";
+import DocumentCard from "@/components/projects/DocumentCard";
+import CreateFab from "@/components/CreateFab";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardAction,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +34,7 @@ import {
   useUpdateProject,
   useDeleteProject,
 } from "@/hooks/use-projects";
+import { useProjectContents } from "@/hooks/use-project-contents";
 import {
   useCreateDatabase,
   useUpdateDatabase,
@@ -49,6 +46,7 @@ import {
   useUpdateDocument,
   useDeleteDocument,
 } from "@/hooks/use-documents";
+import { cn } from "@/lib/utils";
 import type {
   Project,
   Database as DatabaseType,
@@ -204,7 +202,7 @@ function CreateDatabaseDialog({
             <div className="grid grid-cols-2 gap-3 pt-2">
               <button
                 onClick={() => selectTemplate(undefined)}
-                className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/50"
+                className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-3 sm:p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/50"
               >
                 <Table2 className="h-8 w-8 text-muted-foreground" />
                 <span className="text-sm font-medium">En blanco</span>
@@ -216,7 +214,7 @@ function CreateDatabaseDialog({
                 <button
                   key={tpl.id}
                   onClick={() => selectTemplate(tpl.id)}
-                  className="flex flex-col items-center gap-2 rounded-lg border p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/50"
+                  className="flex flex-col items-center gap-2 rounded-lg border p-3 sm:p-6 text-center transition-colors hover:border-foreground/30 hover:bg-muted/50"
                 >
                   {TEMPLATE_ICONS[tpl.icon] ?? (
                     <Database className="h-8 w-8 text-muted-foreground" />
@@ -277,10 +275,72 @@ function CreateDatabaseDialog({
   );
 }
 
+function CardSection({
+  title,
+  count,
+  storageKey,
+  children,
+}: {
+  title: string;
+  count: number;
+  /** Remembers in this browser whether the section is hidden. */
+  storageKey: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(() => localStorage.getItem(storageKey) !== "hidden");
+  const contentId = useId();
+
+  const toggle = () => {
+    if (open) localStorage.setItem(storageKey, "hidden");
+    else localStorage.removeItem(storageKey);
+    setOpen(!open);
+  };
+
+  return (
+    <section className="space-y-3">
+      {/* Equal side columns keep the title centered despite the button. */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <span className="h-px bg-border" />
+        <h2 className="text-sm font-medium text-muted-foreground">
+          {title}
+          {!open && ` (${count})`}
+        </h2>
+        <div className="flex items-center gap-2">
+          <span className="h-px flex-1 bg-border" />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`${open ? "Ocultar" : "Mostrar"} ${title.toLowerCase()}`}
+            title={open ? "Ocultar" : "Mostrar"}
+            aria-expanded={open}
+            aria-controls={contentId}
+            onClick={toggle}
+          >
+            <ChevronDown
+              className={cn(
+                "size-4 transition-transform motion-reduce:transition-none",
+                open && "rotate-180"
+              )}
+            />
+          </Button>
+        </div>
+      </div>
+      <div
+        id={contentId}
+        hidden={!open}
+        className="flex flex-wrap gap-4 *:max-w-full *:flex-[1_1_18rem] [&[hidden]]:hidden"
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export default function ProjectView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: project, isLoading, error } = useProject(id!);
+  const childItems = useProjectContents(project?.children);
 
   const createProjectMutation = useCreateProject();
   const updateProjectMutation = useUpdateProject();
@@ -298,8 +358,7 @@ export default function ProjectView() {
   const [createSubOpen, setCreateSubOpen] = useState(false);
   const [editSubTarget, setEditSubTarget] = useState<Project | null>(null);
   const [deleteSubTarget, setDeleteSubTarget] = useState<Project | null>(null);
-  const [moveSubTarget, setMoveSubTarget] = useState<Project | null>(null);
-  const [moveCurrentOpen, setMoveCurrentOpen] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<MovableItem | null>(null);
 
   const [createDbOpen, setCreateDbOpen] = useState(false);
   const [editDbTarget, setEditDbTarget] = useState<DatabaseType | null>(null);
@@ -327,10 +386,9 @@ export default function ProjectView() {
     );
   }
 
-  const children = project.children ?? [];
   const databases = project.databases ?? [];
   const documents = project.documents ?? [];
-  const hasChildren = children.length > 0;
+  const hasChildren = childItems.length > 0;
   const hasDatabases = databases.length > 0;
   const hasDocuments = documents.length > 0;
   const isEmpty = !hasChildren && !hasDatabases && !hasDocuments;
@@ -339,40 +397,26 @@ export default function ProjectView() {
   const canCreateSub = !isMaxDepth;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-16">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button variant="ghost" size="icon" aria-label="Volver" onClick={() => navigate(-1)}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <h1 className="text-2xl font-bold tracking-tight">{project.name}</h1>
+          <h1 className="min-w-0 wrap-anywhere text-xl font-bold tracking-tight sm:text-2xl">{project.name}</h1>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setMoveCurrentOpen(true)}>
-            <FolderInput className="mr-2 h-4 w-4" />
-            Mover
-          </Button>
-          {canCreateSub && (
-            <Button variant="outline" onClick={() => setCreateSubOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Subproyecto
-            </Button>
-          )}
-          <Button onClick={() => setCreateDbOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Base de datos
-          </Button>
-          <Button variant="outline" onClick={() => setCreateDocOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Documento
-          </Button>
-        </div>
+        <Button variant="outline" onClick={() =>
+            setMoveTarget({ kind: "project", id: project.id, name: project.name, parentId: project.parentId })
+          }>
+          <FolderInput className="mr-2 h-4 w-4" />
+          Mover proyecto
+        </Button>
       </div>
 
       {/* Empty state */}
       {isEmpty && (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-6 sm:p-12 text-center">
           <FolderKanban className="h-12 w-12 text-muted-foreground mb-4" />
           <h2 className="text-lg font-semibold">Este proyecto está vacío</h2>
           <p className="text-sm text-muted-foreground mt-1 mb-4">
@@ -380,7 +424,7 @@ export default function ProjectView() {
               ? "Añade subproyectos para organizar, o crea bases de datos directamente."
               : "Crea tu primera base de datos en esta sección."}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
             {canCreateSub && (
               <Button variant="outline" onClick={() => setCreateSubOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" />
@@ -399,198 +443,84 @@ export default function ProjectView() {
         </div>
       )}
 
-      {/* Sub-projects */}
-      {hasChildren && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-            Subproyectos
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {children.map((child) => (
-              <Card
-                key={child.id}
-                className="group cursor-pointer transition-colors hover:border-foreground/20"
-                onClick={() => navigate(`/projects/${child.id}`)}
-              >
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                    {child.name}
-                  </CardTitle>
-                  <CardDescription>
-                    {child._count?.children
-                      ? `${child._count.children} ${child._count.children === 1 ? "subproyecto" : "subproyectos"}`
-                      : ""}
-                    {child._count?.children && child._count?.databases
-                      ? " · "
-                      : ""}
-                    {child._count?.databases
-                      ? `${child._count.databases} ${child._count.databases === 1 ? "base de datos" : "bases de datos"}`
-                      : ""}
-                    {!child._count?.children && !child._count?.databases
-                      ? "Vacío"
-                      : ""}
-                  </CardDescription>
-                  <CardAction>
-                    <div
-                      className="flex gap-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setMoveSubTarget(child)}
-                      >
-                        <FolderInput className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setEditSubTarget(child)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteSubTarget(child)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </CardAction>
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
+      {!isEmpty && (
+        <div className="space-y-6">
+          {/* Databases */}
+          {hasDatabases && (
+            <CardSection
+              key={project.id}
+              title="Bases de datos"
+              count={databases.length}
+              storageKey={`project-section:${project.id}:databases`}
+            >
+              {databases.map((db) => (
+                <DatabaseCard
+                  key={db.id}
+                  database={db}
+                  onMove={() =>
+                    setMoveTarget({ kind: "database", id: db.id, name: db.name, parentId: project.id })
+                  }
+                  onRename={() => setEditDbTarget(db)}
+                  onDelete={() => setDeleteDbTarget(db)}
+                />
+              ))}
+            </CardSection>
+          )}
 
-      {/* Databases */}
-      {hasDatabases && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-            Bases de datos
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {databases.map((db) => (
-              <Card
-                key={db.id}
-                className="group cursor-pointer transition-colors hover:border-foreground/20"
-                onClick={() => navigate(`/databases/${db.id}`)}
-              >
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Database className="h-4 w-4 text-muted-foreground" />
-                    {db.name}
-                  </CardTitle>
-                  <CardDescription>
-                    Creado el{" "}
-                    {new Date(db.createdAt).toLocaleDateString("es", {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </CardDescription>
-                  <CardAction>
-                    <div
-                      className="flex gap-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setEditDbTarget(db)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteDbTarget(db)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </CardAction>
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
+          {/* Documents */}
+          {hasDocuments && (
+            <CardSection
+              key={project.id}
+              title="Documentos"
+              count={documents.length}
+              storageKey={`project-section:${project.id}:documents`}
+            >
+              {documents.map((doc) => (
+                <DocumentCard
+                  key={doc.id}
+                  document={doc}
+                  onMove={() =>
+                    setMoveTarget({ kind: "document", id: doc.id, name: doc.title, parentId: project.id })
+                  }
+                  onRename={() => setEditDocTarget(doc)}
+                  onDelete={() => setDeleteDocTarget(doc)}
+                />
+              ))}
+            </CardSection>
+          )}
 
-      {/* Documents */}
-      {hasDocuments && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-            Documentos
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {documents.map((doc) => (
-              <Card
-                key={doc.id}
-                className="group cursor-pointer transition-colors hover:border-foreground/20"
-                onClick={() => navigate(`/documents/${doc.id}`)}
-              >
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-muted-foreground" />
-                    {doc.title}
-                  </CardTitle>
-                  <CardDescription>
-                    Creado el{" "}
-                    {new Date(doc.createdAt).toLocaleDateString("es", {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </CardDescription>
-                  <CardAction>
-                    <div
-                      className="flex gap-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setEditDocTarget(doc)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteDocTarget(doc)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </CardAction>
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
+          {/* Sub-projects */}
+          {hasChildren && (
+            <CardSection
+              key={project.id}
+              title="Subproyectos"
+              count={childItems.length}
+              storageKey={`project-section:${project.id}:children`}
+            >
+              {childItems.map((item) => (
+                <ProjectCard
+                  key={item.project.id}
+                  item={item}
+                  heading="h3"
+                  onMove={() =>
+                    setMoveTarget({ kind: "project", id: item.project.id, name: item.project.name, parentId: project.id })
+                  }
+                  onRename={() => setEditSubTarget(item.project)}
+                  onDelete={() => setDeleteSubTarget(item.project)}
+                />
+              ))}
+            </CardSection>
+          )}
         </div>
       )}
 
       {/* --- Move dialogs --- */}
-      <MoveProjectDialog
-        open={moveCurrentOpen}
-        onOpenChange={setMoveCurrentOpen}
-        project={{ id: project.id, name: project.name, parentId: project.parentId }}
-      />
-
-      <MoveProjectDialog
-        open={!!moveSubTarget}
+      <MoveDialog
+        open={!!moveTarget}
         onOpenChange={(open) => {
-          if (!open) setMoveSubTarget(null);
+          if (!open) setMoveTarget(null);
         }}
-        project={
-          moveSubTarget
-            ? { id: moveSubTarget.id, name: moveSubTarget.name, parentId: moveSubTarget.parentId }
-            : null
-        }
+        item={moveTarget}
       />
 
       {/* --- Dialogs: Sub-projects --- */}
@@ -754,6 +684,16 @@ export default function ProjectView() {
           });
         }}
         isPending={deleteDocMutation.isPending}
+      />
+
+      <CreateFab
+        options={[
+          { label: "Documento", icon: FileText, onSelect: () => setCreateDocOpen(true) },
+          { label: "Base de datos", icon: Database, onSelect: () => setCreateDbOpen(true) },
+          ...(canCreateSub
+            ? [{ label: "Subproyecto", icon: FolderKanban, onSelect: () => setCreateSubOpen(true) }]
+            : []),
+        ]}
       />
     </div>
   );
